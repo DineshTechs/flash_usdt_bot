@@ -1,0 +1,262 @@
+const TelegramBot = require('node-telegram-bot-api');
+const token = process.env.BOTTOKEN?.trim();
+
+if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
+    throw new Error('BOTTOKEN is missing or invalid. Set it to a Telegram bot token from BotFather.');
+}
+
+const bot = new TelegramBot(token, { polling: true });
+const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
+
+if (!adminChatId) {
+    console.error('ADMIN_CHAT_ID is not set; incoming message notifications are disabled.');
+}
+
+bot.on('polling_error', (error) => {
+    if (error.response?.statusCode === 404) {
+        console.error('Telegram rejected the bot token (404). Replace BOTTOKEN with the current token from BotFather.');
+        bot.stopPolling().catch((stopError) => {
+            console.error('Failed to stop Telegram polling:', stopError.message);
+        });
+        return;
+    }
+
+    console.error('Telegram polling failed:', error.message);
+});
+
+const { Trans } = require('../models/user');
+const path = require('path');
+const { saveBotUser, saveUserTrans, genKey } = require('../services/botData');
+const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
+
+
+// Listen for any kind of message. There are different kinds of
+// messages.
+bot.on('message', async (msg) => {
+    const chatId = msg.chat.id;
+    const messageText = msg.text || '';
+
+    if (adminChatId && String(chatId) !== adminChatId) {
+        const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Unknown';
+        const senderUsername = msg.from?.username ? `@${msg.from.username}` : 'No username';
+        const messageContent = msg.text || msg.caption || '[Non-text message]';
+
+        try {
+            await bot.sendMessage(
+                adminChatId,
+                `New message received\nFrom: ${senderName} (${senderUsername})\nUser ID: ${msg.from?.id ?? chatId}\nMessage:\n${messageContent}`
+            );
+        } catch (error) {
+            console.error('Failed to notify the bot owner about an incoming message:', error.message);
+        }
+    }
+
+    const subs = messageText.substring(0, 4)
+    const subs2 = messageText.substring(0, 1)
+    const sendCommand = messageText.substring(0, 5)
+    const gen = messageText.substring(0, 4)
+    const processtxn = messageText.substring(0, 8)
+    const custom = messageText.substring(0, 7)
+
+    try {
+        await saveBotUser(chatId, {
+            telegramUserId: msg.from?.id,
+            username: msg.from?.username,
+            firstName: msg.from?.first_name,
+            lastName: msg.from?.last_name,
+            languageCode: msg.from?.language_code,
+            isPremium: msg.from?.is_premium,
+            isBot: msg.from?.is_bot
+        })
+    } catch (e) {
+        console.error('Failed to save Telegram user:', e.message)
+    }
+
+    if (messageText === '/generate') {
+        await bot.sendMessage(chatId, 'Activation Key🔑 cost is 9$, Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
+            "*BTC* : 'bc1q2lcsjdn7dw6uysu5czvs0u4stu7ctunql4cw7k'\n" +
+            "\n" +
+            "*USDT* : '0x7c573Bf2Ce496f19D04E921e7e2a2E0c2A88db6c'\n" +
+            "\n" +
+            "*USDT(trc20)* : 'TVQdUJEbUmH76jCfdoFZF3qXedw5MEELmn'\n" +
+            "\n" +
+            "*LTC* : 'ltc1qrwgpv8pyaa8lxjymqxrd5tsn7mv5daxmh6xt9s'\n\n" +
+            "After transaction please send the transaction hash in the below format \n"
+            , { parse_mode: 'Markdown' });
+
+        await bot.sendPhoto(chatId, photo1Path)
+        //await bot.sendPhoto(chatId, photo2Path)
+        //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
+        //bot.sendMessage(chatId, chatId);
+    }
+    else if (messageText == '/start') {
+        await bot.sendMessage(chatId,
+            "🚀 *Welcome to the Flash USDT Key Generator Bot!*\n" +
+            "💼 Powered by flashusdtgen.com\n" +
+            "🔑 This bot helps you *generate activation keys* for Flash USDT usage on our platform.\n" +
+            "✨ It's quick, secure, and easy!\n\n" +
+            "*Available Commands:*\n" +
+            "📍 /start – Get started\n" +
+            "🔐 /generate – Generate a new Flash USDT Activation Key\n" +
+            "#️⃣ /tx - to submit transaction hash \nexample : *'/tx 0xc3aa134b4c6f6a50c0793be907cef6dd272218c169e689be0bda371dbc3a7375'*\n" +
+            "❓ /support – To get help\n\n" +
+            "💡 Use the generated key on flashusdtgen.com to activate your Flash USDT service instantly!\n"
+            , { parse_mode: 'Markdown' });
+    }
+    else if (messageText == '/support') {
+        await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.store (New)")
+    }
+    else if (subs == "/tx ") {
+        const trans = messageText.replace("/tx ", "")
+        const trxs = await Trans.findOne({ "txHashSubmitted": trans })
+        if (trxs) {
+            if (trxs.txProcessed) {
+                await bot.sendMessage(chatId, "This transaction is already claimed!")
+            }
+        }
+        else if (messageText.length == 68 || messageText.length == 70) {
+            await bot.sendMessage(chatId, "🕐 Processing your transaction...\n" +
+                "⛓️ May take ~5 mins (or more if the network’s busy).\n"
+                + "✅ We’ll notify you once it’s done!");
+            //const outputFormat = JSON.stringify({ "id": chatId, "tx": trans, "key": " KEY HERE " })
+            const outputFormat = JSON.stringify({ "id": chatId, "tx": trans })
+
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction Received!")
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, messageText.replace("/tx ", ""))
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /gen " + outputFormat)
+            //await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /send " + outputFormat)
+
+
+            // Save User transaction
+            try {
+                await saveUserTrans(chatId, trans, async (err, res) => {
+                    if (err) {
+                        console.log(err)
+                    } else {
+                        console.log(res.result)
+                    }
+                })
+            } catch (e) {
+                console.log(e.message)
+            }
+            //Save user end!
+
+        }
+        // else if (messageText.length == 70) {
+        //     await bot.sendMessage(chatId, "🕐 Processing your transaction...\n" +
+        //         "⛓️ May take ~5 mins (or more if the network’s busy).\n"
+        //         + "✅ We’ll notify you once it’s done!");
+        //     const outputFormat = JSON.stringify({ "id": chatId, "key": " KEY HERE " })
+
+        //     await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction Received!")
+        //     await bot.sendMessage(process.env.ADMIN_CHAT_ID, messageText.replace("/tx ", ""))
+        //     await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /send " + outputFormat)
+        // }
+        else {
+            bot.sendMessage(chatId, "Invalid Transaction hash!");
+        }
+    }
+    else if (gen == "/gen") {
+
+        if (chatId != process.env.ADMIN_CHAT_ID) {
+            bot.sendMessage(chatId, "Admin Only Command!");
+        }
+        else {
+            json = messageText.replace("/gen ", "")
+            //console.log(json)
+            json = JSON.parse(json)
+
+            // Save User transaction
+            try {
+                await genKey(json.id, json.tx, async (err, res) => {
+                    if (!err) {
+                        //console.log("r")
+                        const outputFormat = JSON.stringify({ "id": json.id, "tx": json.tx, "key": res.key })
+                        const outputFormat2 = JSON.stringify({ "id": json.id, "tx": json.tx, "key": "Invalid Transaction Hash Submitted!" })
+                        //console.log(res)
+                        bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat);
+                        bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat2);
+                    } else {
+                        //console.log("e")
+                        //console.log(err)
+                        bot.sendMessage(process.env.ADMIN_CHAT_ID, err);
+                    }
+                })
+            } catch (e) {
+                console.log(e)
+                console.log(e.message)
+            }
+            //Save user end!
+
+        }
+    }
+    else if (sendCommand == "/send") {
+        if (chatId != process.env.ADMIN_CHAT_ID) {
+            bot.sendMessage(chatId, "Admin Only Command!");
+        }
+        else {
+            json = messageText.replace("/send ", "")
+            //console.log(json)
+            json = JSON.parse(json)
+            const trans = await Trans.findOne({ "txHashSubmitted": json.tx })
+            if (!trans.keySent) {
+                trans.keySent = true
+                await trans.save()
+                await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Activation Key Sent Successfully!\n" + "user id : " + json.id)
+            } else {
+
+                await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Key already sent to this user, for this txs.\n" + "user id : " + json.id)
+            }
+
+            await bot.sendMessage(json.id, "Your Activation Key : " + '"' + json.key + '"')
+
+            const outputmsg = JSON.stringify({ "chatId": json.id, "trans": json.tx, "key": json.key, "wallet": trans.wallet })
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "/process " + outputmsg);
+
+            const outputmsg2 = JSON.stringify({ "chatId": json.id, "msg": "-" })
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "/custom " + outputmsg2);
+        }
+    }
+    else if (subs2 == "/" && subs != "/tx " && !sendCommand) {
+        await bot.sendMessage(chatId, '❗ Invalid input ❗\n ⌨️Type /info to learn about this bot');
+    }
+    else if (processtxn == "/process") {
+        if (chatId != process.env.ADMIN_CHAT_ID) {
+            bot.sendMessage(chatId, "Admin Only Command!");
+        }
+        json = messageText.replace("/process ", "")
+        //console.log(json)
+        json = JSON.parse(json)
+        const trans = await Trans.findOne({ "txHashSubmitted": json.trans })
+        if (trans.txProcessed) {
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "This Transaction is already processed!")
+        } else {
+            trans.txProcessed = true
+            await trans.save()
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction processed!")
+        }
+    }
+    else if (custom == "/custom") {
+        if (chatId != process.env.ADMIN_CHAT_ID) {
+            bot.sendMessage(chatId, "Admin Only Command!");
+        }
+        json = messageText.replace("/custom ", "")
+        //console.log(json)
+        json = JSON.parse(json)
+        await bot.sendMessage(json.chatId, json.msg)
+    }
+    else {
+        // send a message to the chat acknowledging receipt of their message
+        await bot.sendMessage(chatId, '👋Hi' + '\n' + 'Welcome to the Flash⚡ USDT Activation Key🔑 Bot!' + '\n' + '\n' + 'ℹ️  Type ' + '/generate' + ' to get to generate activation key 🚀\n' +
+            "ℹ️ Type /start to learn more about this bot and how it works!🚀"
+        );
+        //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
+        //bot.sendMessage(chatId, 'Type ' + '/start' + ' to get Started!');
+    }
+});
+
+// const Bot = async () => {
+//     return bot
+// }
+
+module.exports = bot
