@@ -104,7 +104,7 @@ bot.on('message', async (msg) => {
             , { parse_mode: 'Markdown' });
     }
     else if (messageText == '/support') {
-        await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.store (New)")
+        await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
     }
     else if (subs == "/tx ") {
         const trans = messageText.replace("/tx ", "")
