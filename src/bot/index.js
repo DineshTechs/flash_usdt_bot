@@ -120,6 +120,46 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
     else if (messageText == '/support') {
         await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
     }
+    else if (/^\/broadcast(?:@\w+)?(?:\s|$)/.test(messageText)) {
+        if (!adminChatId || String(chatId) !== adminChatId) {
+            await bot.sendMessage(chatId, 'Admin Only Command!');
+            return;
+        }
+
+        const broadcastMessage = messageText.replace(/^\/broadcast(?:@\w+)?\s*/, '');
+        if (!broadcastMessage) {
+            await bot.sendMessage(chatId, 'Usage: /broadcast your message');
+            return;
+        }
+
+        if (broadcastMessage.length > 4096) {
+            await bot.sendMessage(chatId, 'Message is too long. Telegram messages must be 4096 characters or fewer.');
+            return;
+        }
+
+        try {
+            const users = await User.findAll();
+            let sent = 0;
+            let failed = 0;
+
+            for (const user of users) {
+                try {
+                    await bot.sendMessage(user.userChatId, broadcastMessage);
+                    sent += 1;
+                } catch (error) {
+                    failed += 1;
+                    console.error(`Broadcast delivery failed for chat ${user.userChatId}:`, error.message);
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+
+            await bot.sendMessage(chatId, `Broadcast complete.\nDelivered: ${sent}\nFailed: ${failed}`);
+        } catch (error) {
+            console.error('Failed to broadcast to saved bot users:', error.message);
+            await bot.sendMessage(chatId, 'Could not complete the broadcast. Check the server logs.');
+        }
+    }
     else if (messageText === '/users') {
         if (!adminChatId || String(chatId) !== adminChatId) {
             await bot.sendMessage(chatId, 'Admin Only Command!');

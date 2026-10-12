@@ -1,11 +1,13 @@
-const jsonStore = require('../storage/jsonStore');
+const mongoStore = require('../storage/mongoStore');
 
 const toDate = (value, fallback) => value ? new Date(value) : fallback;
 
 class User {
     constructor(data) {
-        this.userChatId = data.userChatId;
-        this.telegramUserId = data.telegramUserId ?? data.id ?? data.userChatId;
+        this.userChatId = data.userChatId === undefined || data.userChatId === null
+            ? data.userChatId
+            : String(data.userChatId);
+        this.telegramUserId = data.telegramUserId ?? data.id ?? this.userChatId;
         this.username = data.username || null;
         this.firstName = data.firstName ?? data.first_name ?? null;
         this.lastName = data.lastName ?? data.last_name ?? null;
@@ -24,7 +26,7 @@ class User {
 
         this.updatedAt = new Date();
         this.lastSeenAt = this.updatedAt;
-        Object.assign(this, await jsonStore.save('users', 'userChatId', this));
+        Object.assign(this, await mongoStore.save('users', 'userChatId', this));
         this.createdAt = toDate(this.createdAt, new Date());
         this.updatedAt = toDate(this.updatedAt, new Date());
         this.lastSeenAt = toDate(this.lastSeenAt, this.updatedAt);
@@ -40,7 +42,7 @@ class User {
     }
 
     static async findOne(query) {
-        const record = await jsonStore.findOne('users', query);
+        const record = await mongoStore.findOne('users', query);
         return record ? Object.assign(Object.create(User.prototype), record, {
             createdAt: toDate(record.createdAt, new Date()),
             updatedAt: toDate(record.updatedAt, new Date()),
@@ -49,7 +51,7 @@ class User {
     }
 
     static async findAll() {
-        return (await jsonStore.findAll('users')).map((record) => (
+        return (await mongoStore.findAll('users')).map((record) => (
             Object.assign(Object.create(User.prototype), record, {
                 createdAt: toDate(record.createdAt, new Date()),
                 updatedAt: toDate(record.updatedAt, new Date()),
@@ -65,7 +67,7 @@ class User {
 
 class Trans {
     constructor(data) {
-        this.owner = data.owner;
+        this.owner = data.owner === undefined || data.owner === null ? data.owner : String(data.owner);
         this.wallet = data.wallet || null;
         this.txHashSubmitted = data.txHashSubmitted;
         this.txProcessed = data.txProcessed || false;
@@ -82,7 +84,7 @@ class Trans {
         }
 
         this.updatedAt = new Date();
-        Object.assign(this, await jsonStore.save('transactions', 'txHashSubmitted', this));
+        Object.assign(this, await mongoStore.save('transactions', 'txHashSubmitted', this));
         this.createdAt = toDate(this.createdAt, new Date());
         this.updatedAt = toDate(this.updatedAt, new Date());
         return this;
@@ -97,7 +99,7 @@ class Trans {
     }
 
     static async findOne(query) {
-        const record = await jsonStore.findOne('transactions', query);
+        const record = await mongoStore.findOne('transactions', query);
         return record ? Object.assign(Object.create(Trans.prototype), record, {
             createdAt: toDate(record.createdAt, new Date()),
             updatedAt: toDate(record.updatedAt, new Date())
@@ -107,12 +109,14 @@ class Trans {
 
 class Block {
     constructor(data) {
-        this.userChatId = data.userChatId;
+        this.userChatId = data.userChatId === undefined || data.userChatId === null
+            ? data.userChatId
+            : String(data.userChatId);
         this.createdAt = toDate(data.createdAt, new Date());
     }
 
     async save() {
-        Object.assign(this, await jsonStore.save('blocklist', 'userChatId', this));
+        Object.assign(this, await mongoStore.save('blocklist', 'userChatId', this));
         return this;
     }
 
@@ -121,7 +125,7 @@ class Block {
     }
 
     static async findOne(query) {
-        const record = await jsonStore.findOne('blocklist', query);
+        const record = await mongoStore.findOne('blocklist', query);
         return record ? Object.assign(Object.create(Block.prototype), record, {
             createdAt: toDate(record.createdAt, new Date())
         }) : null;
