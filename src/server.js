@@ -39,8 +39,16 @@ const startServer = async () => {
 };
 
 startServer().catch((error) => {
-    console.error(
-        `Failed to start server (${error.name}). Check MONGODB_URI, MongoDB credentials, and Atlas network access.`
-    );
+    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const safeMessage = errorMessage
+        .replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, 'mongodb+srv://[redacted]@')
+        .replace(/(MONGODB_URI\s*[:=]\s*)\S+/gi, '$1[redacted]');
+    const errorCode = error && typeof error === 'object' && 'code' in error
+        ? ` [code: ${String(error.code)}]`
+        : '';
+
+    console.error(`Failed to start server (${errorName})${errorCode}: ${safeMessage}`);
+    console.error('Check that MONGODB_URI is set correctly, the Atlas database user credentials are valid, and Atlas network access permits this Render service.');
     process.exitCode = 1;
 });

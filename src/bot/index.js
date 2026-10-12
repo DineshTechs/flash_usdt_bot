@@ -36,6 +36,28 @@ bot.on('message', async (msg) => {
     const chatId = msg.chat.id;
     const messageText = msg.text || '';
 
+    try {
+        await saveBotUser(chatId, {
+            telegramUserId: msg.from?.id,
+            username: msg.from?.username,
+            firstName: msg.from?.first_name,
+            lastName: msg.from?.last_name,
+            languageCode: msg.from?.language_code,
+            isPremium: msg.from?.is_premium,
+            isBot: msg.from?.is_bot
+        });
+    } catch (error) {
+        const errorName = error instanceof Error ? error.name : 'UnknownError';
+        const errorCode = error && typeof error === 'object' && 'code' in error
+            ? ` [code: ${String(error.code)}]`
+            : '';
+        const errorMessage = error instanceof Error
+            ? error.message.replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, 'mongodb+srv://[redacted]@')
+            : String(error);
+
+        console.error(`Failed to save Telegram user in MongoDB (${errorName})${errorCode}: ${errorMessage}`);
+    }
+
     if (adminChatId && String(chatId) !== adminChatId) {
         const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Unknown';
         const senderUsername = msg.from?.username ? `@${msg.from.username}` : 'No username';
@@ -58,19 +80,6 @@ bot.on('message', async (msg) => {
     const processtxn = messageText.substring(0, 8)
     const custom = messageText.substring(0, 7)
 
-    try {
-        await saveBotUser(chatId, {
-            telegramUserId: msg.from?.id,
-            username: msg.from?.username,
-            firstName: msg.from?.first_name,
-            lastName: msg.from?.last_name,
-            languageCode: msg.from?.language_code,
-            isPremium: msg.from?.is_premium,
-            isBot: msg.from?.is_bot
-        })
-    } catch (e) {
-        console.error('Failed to save Telegram user:', e.message)
-    }
     const t_message = `🔑 <b>Activation Key & Testing Update</b>
 To keep server speeds blazing fast and eliminate downtime, we have introduced a <b>$9 Testing Fee</b> for activation keys.
     \n⚠️ <b>Why this change?</b>
