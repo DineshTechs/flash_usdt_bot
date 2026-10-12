@@ -72,8 +72,10 @@ bot.on('message', async (msg) => {
         console.error('Failed to save Telegram user:', e.message)
     }
 
+
+
     if (messageText === '/generate') {
-        await bot.sendMessage(chatId, 'Activation Key🔑 cost is 9$, Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
+        await bot.sendMessage(chatId, '🔑 *Activation Key Update*\n\nTo maintain high server speed and stable uptime, we have introduced a *$9 Testing & Activation Fee*.\n\n⚠️ *Why this change?*\nDue to excessive key generation and heavy server maintenance costs, we have phased out free access to prioritize *genuine buyers*.\n\n✨ *What you get:*\n• ⚡ Instant key delivery\n• 🚀 Dedicated high-speed servers\n• 🛡️ Direct priority support\n\n👉 Click below to purchase your activation key for $9., Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
             "*BTC* : 'bc1q2lcsjdn7dw6uysu5czvs0u4stu7ctunql4cw7k'\n" +
             "\n" +
             "*USDT* : '0x7c573Bf2Ce496f19D04E921e7e2a2E0c2A88db6c'\n" +
