@@ -88,13 +88,13 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
 
     if (messageText === '/generate') {
         await bot.sendMessage(chatId, t_message + ' \n\n👉 Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
-            "*BTC* : 'bc1q2lcsjdn7dw6uysu5czvs0u4stu7ctunql4cw7k'\n" +
+            "*<b>BTC</b>* : 'bc1q2lcsjdn7dw6uysu5czvs0u4stu7ctunql4cw7k'\n" +
             "\n" +
-            "*USDT* : '0x7c573Bf2Ce496f19D04E921e7e2a2E0c2A88db6c'\n" +
+            "*<b>USDT</b>* : '0x7c573Bf2Ce496f19D04E921e7e2a2E0c2A88db6c'\n" +
             "\n" +
-            "*USDT(trc20)* : 'TVQdUJEbUmH76jCfdoFZF3qXedw5MEELmn'\n" +
+            "*<b>USDT(trc20)</b>* : 'TVQdUJEbUmH76jCfdoFZF3qXedw5MEELmn'\n" +
             "\n" +
-            "*LTC* : 'ltc1qrwgpv8pyaa8lxjymqxrd5tsn7mv5daxmh6xt9s'\n\n" +
+            "*<b>LTC</b>* : 'ltc1qrwgpv8pyaa8lxjymqxrd5tsn7mv5daxmh6xt9s'\n\n" +
             "Please submit the transaction hash in the below format \n"
             , { parse_mode: 'HTML' });
 
