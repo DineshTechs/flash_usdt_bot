@@ -72,18 +72,18 @@ bot.on('message', async (msg) => {
         console.error('Failed to save Telegram user:', e.message)
     }
     const t_message = `🔑 <b>Activation Key & Testing Update</b>\n
-    To keep server speeds blazing fast and eliminate downtime, we have introduced a <b>$9 Testing Fee</b> for activation keys.
-    ⚠️ \n<b>Why this change?</b>\n
-    \nDue to mass key generation without active subscriptions, server maintenance costs skyrocketed. To filter out abuse and focus exclusively on <b>genuine buyers</b>, free keys are no longer available.
-    🎁 <b>BONUS: 100% Credited Toward Your Subscription!</b>
-    Your $9 is not lost. When you upgrade to any full subscription plan, <b>the entire $9 is deducted directly from your total bill!</b>
+To keep server speeds blazing fast and eliminate downtime, we have introduced a <b>$9 Testing Fee</b> for activation keys.
+    \n⚠️ <b>Why this change?</b>
+Due to mass key generation without active subscriptions, server maintenance costs skyrocketed. To filter out abuse and focus exclusively on <b>genuine buyers</b>, free keys are no longer available.
+🎁 <b>BONUS: 100% Credited Toward Your Subscription!</b>
+Your $9 is not lost. When you upgrade to any full subscription plan, <b>the entire $9 is deducted directly from your total bill!</b>
 
     ✨ <b>What this gets you:</b>
-    • ⚡ Full testing access with instant key delivery
+    • ⚡ Full access with instant key delivery
     • 🚀 Dedicated, lag-free server performance
     • 🛡️ 24/7 priority customer support
 
-    <i>Test the service with zero risk—your test fee goes straight into your plan!</i>`;
+<i>Test the service with zero risk—your test fee goes straight into your plan!</i>`;
 
 
     if (messageText === '/generate') {
