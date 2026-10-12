@@ -160,7 +160,7 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             await bot.sendMessage(chatId, 'Could not complete the broadcast. Check the server logs.');
         }
     }
-    else if (messageText === '/users') {
+    else if (/^\/users(?:@\w+)?$/.test(messageText)) {
         if (!adminChatId || String(chatId) !== adminChatId) {
             await bot.sendMessage(chatId, 'Admin Only Command!');
             return;

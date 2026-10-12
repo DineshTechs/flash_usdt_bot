@@ -6,6 +6,7 @@ const selfPingUrl = process.env.SELF_PING_URL;
 
 const startServer = async () => {
     await mongoStore.connect();
+    console.log(`Connected to MongoDB database: ${process.env.MONGODB_DATABASE?.trim() || 'telegram_flash_bot'}`);
 
     if (process.env.LEGACY_DATA_FILE) {
         const imported = await mongoStore.importLegacyJson(process.env.LEGACY_DATA_FILE);
