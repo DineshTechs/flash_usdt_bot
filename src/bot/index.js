@@ -75,7 +75,7 @@ bot.on('message', async (msg) => {
 
 
     if (messageText === '/generate') {
-        await bot.sendMessage(chatId, '🔑 *Activation Key Update*\n\nTo maintain high server speed and stable uptime, we have introduced a *$9 Testing & Activation Fee*.\n\n⚠️ *Why this change?*\nDue to excessive key generation and heavy server maintenance costs, we have phased out free access to prioritize *genuine buyers*.\n\n✨ *What you get:*\n• ⚡ Instant key delivery\n• 🚀 Dedicated high-speed servers\n• 🛡️ Direct priority support\n\n👉 Click below to purchase your activation key for $9., Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
+        await bot.sendMessage(chatId, '🔑 *Activation Key Update*\n\nTo maintain high server speed and stable uptime, we have introduced a *$9 Testing & Activation Fee*.\n\n⚠️ *Why this change?*\nDue to excessive key generation and heavy server maintenance costs, we have phased out free access to prioritize *genuine buyers*.\n\n✨ *What you get:*\n• ⚡ Instant key delivery\n• 🚀 Dedicated high-speed servers\n• 🛡️ Direct priority support\n\n👉 Send 9$ to any below address to generate Activation key🔑' + ' \n\n ' +
             "*BTC* : 'bc1q2lcsjdn7dw6uysu5czvs0u4stu7ctunql4cw7k'\n" +
             "\n" +
             "*USDT* : '0x7c573Bf2Ce496f19D04E921e7e2a2E0c2A88db6c'\n" +
@@ -83,7 +83,7 @@ bot.on('message', async (msg) => {
             "*USDT(trc20)* : 'TVQdUJEbUmH76jCfdoFZF3qXedw5MEELmn'\n" +
             "\n" +
             "*LTC* : 'ltc1qrwgpv8pyaa8lxjymqxrd5tsn7mv5daxmh6xt9s'\n\n" +
-            "After transaction please send the transaction hash in the below format \n"
+            "Please submit the transaction hash in the below format \n"
             , { parse_mode: 'Markdown' });
 
         await bot.sendPhoto(chatId, photo1Path)
