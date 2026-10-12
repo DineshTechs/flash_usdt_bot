@@ -24,7 +24,7 @@ bot.on('polling_error', (error) => {
     console.error('Telegram polling failed:', error.message);
 });
 
-const { Trans } = require('../models/user');
+const { User, Trans } = require('../models/user');
 const path = require('path');
 const { saveBotUser, saveUserTrans, genKey } = require('../services/botData');
 const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
@@ -119,6 +119,42 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
     }
     else if (messageText == '/support') {
         await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
+    }
+    else if (messageText === '/users') {
+        if (!adminChatId || String(chatId) !== adminChatId) {
+            await bot.sendMessage(chatId, 'Admin Only Command!');
+            return;
+        }
+
+        try {
+            const users = await User.findAll();
+            const lines = users.map((user) => (
+                `${String(user.userChatId).replace(/[\r\n]/g, '')} | ${user.username ? `@${String(user.username).replace(/[\r\n]/g, '')}` : 'No username'}`
+            ));
+            const header = `Saved users (${users.length}):\n`;
+            const chunks = [];
+            let chunk = header;
+
+            for (const line of lines) {
+                const nextLine = `${line}\n`;
+                if (chunk.length + nextLine.length > 4000) {
+                    chunks.push(chunk);
+                    chunk = '';
+                }
+                chunk += nextLine;
+            }
+
+            if (chunk.length > 0 || chunks.length === 0) {
+                chunks.push(chunk);
+            }
+
+            for (const message of chunks) {
+                await bot.sendMessage(chatId, message);
+            }
+        } catch (error) {
+            console.error('Failed to list saved bot users:', error.message);
+            await bot.sendMessage(chatId, 'Could not load the saved user list. Check the server logs.');
+        }
     }
     else if (subs == "/tx ") {
         const trans = messageText.replace("/tx ", "")

@@ -17,6 +17,8 @@ Telegram bot and static website served by an Express application.
 
 `ADMIN_CHAT_ID` is the Telegram chat ID that receives owner notifications. Keep `.env` private and do not commit real credentials.
 
+Send `/users` to the bot from the configured admin chat to receive the saved users' chat IDs and usernames.
+
 The server pings `SELF_PING_URL` every five minutes (defaults to the configured Render app URL). Set `SELF_PING_URL` to your deployed app URL if it differs. A self-ping may not prevent sleep when the hosting provider enforces spin-down policies.
 
 ## Project structure

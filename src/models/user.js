@@ -48,6 +48,16 @@ class User {
         }) : null;
     }
 
+    static async findAll() {
+        return (await jsonStore.findAll('users')).map((record) => (
+            Object.assign(Object.create(User.prototype), record, {
+                createdAt: toDate(record.createdAt, new Date()),
+                updatedAt: toDate(record.updatedAt, new Date()),
+                lastSeenAt: toDate(record.lastSeenAt, new Date())
+            })
+        ));
+    }
+
     static async findUser(userChatId) {
         return Boolean(await User.findOne({ userChatId }));
     }

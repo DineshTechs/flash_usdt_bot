@@ -60,6 +60,10 @@ const findOne = (collection, query) => runExclusive((store) => {
     return record ? { ...record } : null;
 });
 
+const findAll = (collection) => runExclusive((store) => (
+    store[collection].map((record) => ({ ...record }))
+));
+
 const save = (collection, keyField, record) => runExclusive(async (store) => {
     const records = store[collection];
     const previousRecords = records.slice();
@@ -94,4 +98,4 @@ const save = (collection, keyField, record) => runExclusive(async (store) => {
     return { ...savedRecord };
 });
 
-module.exports = { findOne, save };
+module.exports = { findOne, findAll, save };
