@@ -96,7 +96,7 @@ bot.on('message', async (msg) => {
             "\n" +
             "*LTC* : 'ltc1qrwgpv8pyaa8lxjymqxrd5tsn7mv5daxmh6xt9s'\n\n" +
             "Please submit the transaction hash in the below format \n"
-            , { parse_mode: 'Markdown' });
+            , { parse_mode: 'HTML' });
 
         await bot.sendPhoto(chatId, photo1Path)
         //await bot.sendPhoto(chatId, photo2Path)
