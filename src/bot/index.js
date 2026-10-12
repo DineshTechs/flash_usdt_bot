@@ -71,10 +71,10 @@ bot.on('message', async (msg) => {
     } catch (e) {
         console.error('Failed to save Telegram user:', e.message)
     }
-    const t_message = `🔑 <b>Activation Key & Testing Update</b>
+    const t_message = `🔑 <b>Activation Key & Testing Update</b>\n
     To keep server speeds blazing fast and eliminate downtime, we have introduced a <b>$9 Testing Fee</b> for activation keys.
-    ⚠️ <b>Why this change?</b>
-    Due to mass key generation without active subscriptions, server maintenance costs skyrocketed. To filter out abuse and focus exclusively on <b>genuine buyers</b>, free keys are no longer available.
+    ⚠️ \n<b>Why this change?</b>\n
+    \nDue to mass key generation without active subscriptions, server maintenance costs skyrocketed. To filter out abuse and focus exclusively on <b>genuine buyers</b>, free keys are no longer available.
     🎁 <b>BONUS: 100% Credited Toward Your Subscription!</b>
     Your $9 is not lost. When you upgrade to any full subscription plan, <b>the entire $9 is deducted directly from your total bill!</b>
 
