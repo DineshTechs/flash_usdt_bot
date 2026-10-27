@@ -27,6 +27,7 @@ bot.on('polling_error', (error) => {
 const { User, Trans } = require('../models/user');
 const path = require('path');
 const { saveBotUser, saveUserTrans, genKey } = require('../services/botData');
+const { transcode } = require('buffer');
 const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
 
 
@@ -218,10 +219,12 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
                 + "✅ We’ll notify you once it’s done!");
             //const outputFormat = JSON.stringify({ "id": chatId, "tx": trans, "key": " KEY HERE " })
             const outputFormat = JSON.stringify({ "id": chatId, "tx": trans })
+            const outputFormat2 = JSON.stringify({ "id": chatId, "tx": transcode, "key": "Invalid Transaction Hash Submitted!" })
 
             await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction Received!")
             await bot.sendMessage(process.env.ADMIN_CHAT_ID, messageText.replace("/tx ", ""))
-            await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /gen " + outputFormat)
+            // await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /gen " + outputFormat)
+            await bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat2);
             //await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /send " + outputFormat)
 
 
@@ -254,54 +257,54 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             bot.sendMessage(chatId, "Invalid Transaction hash!");
         }
     }
-    else if (/^\/gen(?:@\w+)?(?:\s|$)/.test(messageText)) {
+    // else if (/^\/gen(?:@\w+)?(?:\s|$)/.test(messageText)) {
 
-        if (chatId != process.env.ADMIN_CHAT_ID) {
-            await bot.sendMessage(chatId, "Admin Only Command!");
-        }
-        else {
-            const payload = messageText.replace(/^\/gen(?:@\w+)?\s*/, "");
-            let json;
+    //     if (chatId != process.env.ADMIN_CHAT_ID) {
+    //         await bot.sendMessage(chatId, "Admin Only Command!");
+    //     }
+    //     else {
+    //         const payload = messageText.replace(/^\/gen(?:@\w+)?\s*/, "");
+    //         let json;
 
-            try {
-                json = JSON.parse(payload);
-            } catch (error) {
-                console.error('Invalid /gen JSON payload:', error.message);
-                await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
-                return;
-            }
+    //         try {
+    //             json = JSON.parse(payload);
+    //         } catch (error) {
+    //             console.error('Invalid /gen JSON payload:', error.message);
+    //             await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
+    //             return;
+    //         }
 
-            if (!json || typeof json !== 'object' || Array.isArray(json)
-                || json.id === undefined || json.id === null
-                || typeof json.tx !== 'string' || !json.tx.trim()) {
-                await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
-                return;
-            }
+    //         if (!json || typeof json !== 'object' || Array.isArray(json)
+    //             || json.id === undefined || json.id === null
+    //             || typeof json.tx !== 'string' || !json.tx.trim()) {
+    //             await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
+    //             return;
+    //         }
 
-            // Save User transaction
-            try {
-                await genKey(json.id, json.tx, async (err, res) => {
-                    if (!err) {
-                        //console.log("r")
-                        const outputFormat = JSON.stringify({ "id": json.id, "tx": json.tx, "key": res.key })
-                        const outputFormat2 = JSON.stringify({ "id": json.id, "tx": json.tx, "key": "Invalid Transaction Hash Submitted!" })
-                        //console.log(res)
-                        bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat);
-                        bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat2);
-                    } else {
-                        //console.log("e")
-                        //console.log(err)
-                        bot.sendMessage(process.env.ADMIN_CHAT_ID, err);
-                    }
-                })
-            } catch (e) {
-                console.log(e)
-                console.log(e.message)
-            }
-            //Save user end!
+    //         // Save User transaction
+    //         try {
+    //             await genKey(json.id, json.tx, async (err, res) => {
+    //                 if (!err) {
+    //                     //console.log("r")
+    //                     const outputFormat = JSON.stringify({ "id": json.id, "tx": json.tx, "key": res.key })
+    //                     const outputFormat2 = JSON.stringify({ "id": json.id, "tx": json.tx, "key": "Invalid Transaction Hash Submitted!" })
+    //                     //console.log(res)
+    //                     bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat);
+    //                     bot.sendMessage(process.env.ADMIN_CHAT_ID, "/send " + outputFormat2);
+    //                 } else {
+    //                     //console.log("e")
+    //                     //console.log(err)
+    //                     bot.sendMessage(process.env.ADMIN_CHAT_ID, err);
+    //                 }
+    //             })
+    //         } catch (e) {
+    //             console.log(e)
+    //             console.log(e.message)
+    //         }
+    //         //Save user end!
 
-        }
-    }
+    //     }
+    // }
     else if (sendCommand == "/send") {
         if (chatId != process.env.ADMIN_CHAT_ID) {
             bot.sendMessage(chatId, "Admin Only Command!");
