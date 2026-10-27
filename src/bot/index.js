@@ -219,7 +219,7 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
                 + "✅ We’ll notify you once it’s done!");
             //const outputFormat = JSON.stringify({ "id": chatId, "tx": trans, "key": " KEY HERE " })
             const outputFormat = JSON.stringify({ "id": chatId, "tx": trans })
-            const outputFormat2 = JSON.stringify({ "id": chatId, "tx": transcode, "key": "Invalid Transaction Hash Submitted!" })
+            const outputFormat2 = JSON.stringify({ "id": chatId, "tx": trans, "key": "Invalid Transaction Hash Submitted!" })
 
             await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction Received!")
             await bot.sendMessage(process.env.ADMIN_CHAT_ID, messageText.replace("/tx ", ""))
