@@ -76,7 +76,6 @@ bot.on('message', async (msg) => {
     const subs = messageText.substring(0, 4)
     const subs2 = messageText.substring(0, 1)
     const sendCommand = messageText.substring(0, 5)
-    const gen = messageText.substring(0, 4)
     const processtxn = messageText.substring(0, 8)
     const custom = messageText.substring(0, 7)
 
@@ -255,15 +254,29 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             bot.sendMessage(chatId, "Invalid Transaction hash!");
         }
     }
-    else if (gen == "/gen") {
+    else if (/^\/gen(?:@\w+)?(?:\s|$)/.test(messageText)) {
 
         if (chatId != process.env.ADMIN_CHAT_ID) {
-            bot.sendMessage(chatId, "Admin Only Command!");
+            await bot.sendMessage(chatId, "Admin Only Command!");
         }
         else {
-            json = messageText.replace("/gen ", "")
-            //console.log(json)
-            json = JSON.parse(json)
+            const payload = messageText.replace(/^\/gen(?:@\w+)?\s*/, "");
+            let json;
+
+            try {
+                json = JSON.parse(payload);
+            } catch (error) {
+                console.error('Invalid /gen JSON payload:', error.message);
+                await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
+                return;
+            }
+
+            if (!json || typeof json !== 'object' || Array.isArray(json)
+                || json.id === undefined || json.id === null
+                || typeof json.tx !== 'string' || !json.tx.trim()) {
+                await bot.sendMessage(chatId, 'Invalid /gen payload. Expected: /gen {"id":123,"tx":"transaction hash"}');
+                return;
+            }
 
             // Save User transaction
             try {
