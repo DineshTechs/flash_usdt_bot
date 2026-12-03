@@ -8,6 +8,15 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
 
+bot.setMyCommands([
+    { command: 'start', description: 'Get started and view available commands' },
+    { command: 'generate', description: 'Get activation key instructions' },
+    { command: 'tx', description: 'Submit a transaction hash for review' },
+    { command: 'support', description: 'Get support contact information' }
+]).catch((error) => {
+    console.error('Failed to configure the Telegram command menu:', error.message);
+});
+
 if (!adminChatId) {
     console.error('ADMIN_CHAT_ID is not set; incoming message notifications are disabled.');
 }
@@ -254,7 +263,7 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
         //     await bot.sendMessage(process.env.ADMIN_CHAT_ID, " /send " + outputFormat)
         // }
         else {
-            bot.sendMessage(chatId, "Invalid Transaction hash!");
+            await bot.sendMessage(chatId, "Invalid Transaction hash!");
         }
     }
     // else if (/^\/gen(?:@\w+)?(?:\s|$)/.test(messageText)) {
