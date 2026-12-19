@@ -7,15 +7,24 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
-
-bot.setMyCommands([
+const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
     { command: 'generate', description: 'Get activation key instructions' },
     { command: 'tx', description: 'Submit a transaction hash for review' },
     { command: 'support', description: 'Get support contact information' }
-]).catch((error) => {
-    console.error('Failed to configure the Telegram command menu:', error.message);
-});
+];
+
+bot.setMyCommands(botCommands, { scope: { type: 'all_private_chats' } })
+    .then(() => console.log('Telegram command list configured for private chats.'))
+    .catch((error) => {
+        console.error('Failed to configure the Telegram command menu:', error.message);
+    });
+
+bot.setChatMenuButton({ menu_button: { type: 'commands' } })
+    .then(() => console.log('Telegram command menu button enabled.'))
+    .catch((error) => {
+        console.error('Failed to enable the Telegram command menu button:', error.message);
+    });
 
 if (!adminChatId) {
     console.error('ADMIN_CHAT_ID is not set; incoming message notifications are disabled.');
