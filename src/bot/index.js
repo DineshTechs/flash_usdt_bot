@@ -7,8 +7,9 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
-const adminTelegramUserId = process.env.ADMIN_TELEGRAM_USER_ID?.trim()
-    || (/^\d+$/.test(adminChatId || '') ? adminChatId : '');
+const adminTelegramUserId = /^\d+$/.test(adminChatId || '')
+    ? adminChatId
+    : process.env.ADMIN_TELEGRAM_USER_ID?.trim() || '';
 const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
 const adminTelegramUserIdNumber = Number(adminTelegramUserId);
 const adminCommands = /^\/(?:start|generate|support|app|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;

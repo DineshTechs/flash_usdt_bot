@@ -7,8 +7,10 @@ const { validateTelegramWebAppData } = require('../services/telegramWebApp');
 
 const router = express.Router();
 const botToken = process.env.BOTTOKEN?.trim();
-const adminTelegramUserId = process.env.ADMIN_TELEGRAM_USER_ID?.trim()
-    || process.env.ADMIN_CHAT_ID?.trim();
+const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
+const adminTelegramUserId = /^\d+$/.test(adminChatId || '')
+    ? adminChatId
+    : process.env.ADMIN_TELEGRAM_USER_ID?.trim() || '';
 const maxMessageLength = 2000;
 const isTelegramUserId = (value) => typeof value === 'string' && /^\d{1,20}$/.test(value);
 const isAdmin = (user) => Boolean(

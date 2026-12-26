@@ -10,7 +10,8 @@ const messages = [];
 const botDeliveries = [];
 
 process.env.BOTTOKEN = botToken;
-process.env.ADMIN_TELEGRAM_USER_ID = adminId;
+process.env.ADMIN_CHAT_ID = adminId;
+process.env.ADMIN_TELEGRAM_USER_ID = '999999';
 
 const addMock = (modulePath, exports) => {
     const resolved = require.resolve(modulePath);

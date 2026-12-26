@@ -3,7 +3,7 @@ const test = require('node:test');
 
 process.env.BOTTOKEN = '123456789:test-admin-reply-token';
 process.env.ADMIN_CHAT_ID = '900001';
-process.env.ADMIN_TELEGRAM_USER_ID = '900001';
+process.env.ADMIN_TELEGRAM_USER_ID = '999999';
 
 const sentMessages = [];
 const savedChatMessages = [];
