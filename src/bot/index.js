@@ -7,6 +7,8 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
+const adminTelegramUserId = process.env.ADMIN_TELEGRAM_USER_ID?.trim()
+    || (/^\d+$/.test(adminChatId || '') ? adminChatId : '');
 const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
 const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
@@ -64,7 +66,38 @@ bot.on('message', async (msg) => {
     const messageText = msg.text || '';
     const isAdminChat = adminChatId && String(chatId) === adminChatId;
 
-    if (msg.from?.is_bot || (isAdminChat && !adminCommands.test(messageText))) {
+    if (msg.from?.is_bot) {
+        return;
+    }
+
+    const replyMatch = isAdminChat && msg.reply_to_message?.from?.is_bot
+        ? msg.reply_to_message.text?.match(/^New message received\nSender chat ID: (\d+)(?:\r?\n|$)/)
+        : null;
+
+    if (isAdminChat && replyMatch
+        && (!adminTelegramUserId || String(msg.from?.id) !== adminTelegramUserId)) {
+        await bot.sendMessage(chatId, 'Set ADMIN_TELEGRAM_USER_ID to the admin user ID to enable replies from this chat.');
+        return;
+    }
+
+    if (isAdminChat && replyMatch && !adminCommands.test(messageText)) {
+        if (!messageText.trim()) {
+            await bot.sendMessage(chatId, 'Please reply with a text message.');
+            return;
+        }
+
+        const senderChatId = replyMatch[1];
+        try {
+            await bot.sendMessage(senderChatId, messageText);
+            await bot.sendMessage(chatId, `Reply delivered to sender ${senderChatId}.`);
+        } catch (error) {
+            console.error(`Failed to deliver admin reply to sender ${senderChatId}:`, error.message);
+            await bot.sendMessage(chatId, `Could not deliver the reply to sender ${senderChatId}.`);
+        }
+        return;
+    }
+
+    if (isAdminChat && !adminCommands.test(messageText)) {
         return;
     }
 
@@ -98,7 +131,15 @@ bot.on('message', async (msg) => {
         try {
             await bot.sendMessage(
                 adminChatId,
-                `New message received\nFrom: ${senderName} (${senderUsername})\nUser ID: ${msg.from?.id ?? chatId}\nMessage:\n${messageContent}`
+                `New message received\nSender chat ID: ${chatId}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`,
+                {
+                    reply_markup: {
+                        force_reply: {
+                            force_reply: true,
+                            input_field_placeholder: 'Reply to this sender'
+                        }
+                    }
+                }
             );
         } catch (error) {
             console.error('Failed to notify the bot owner about an incoming message:', error.message);
@@ -383,13 +424,42 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
         }
     }
     else if (custom == "/custom") {
-        if (chatId != process.env.ADMIN_CHAT_ID) {
-            bot.sendMessage(chatId, "Admin Only Command!");
+        if (!isAdminChat) {
+            await bot.sendMessage(chatId, 'Admin Only Command!');
+            return;
         }
-        json = messageText.replace("/custom ", "")
-        //console.log(json)
-        json = JSON.parse(json)
-        await bot.sendMessage(json.chatId, json.msg)
+
+        let payload;
+        try {
+            payload = JSON.parse(messageText.replace(/^\/custom(?:@\w+)?\s*/, ''));
+        } catch (error) {
+            await bot.sendMessage(chatId, 'Invalid /custom payload. Expected: /custom {"chatId":123,"msg":"your message"}');
+            return;
+        }
+
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+            || typeof payload.msg !== 'string' || !payload.msg.trim()) {
+            await bot.sendMessage(chatId, 'Invalid /custom payload. Expected: /custom {"chatId":123,"msg":"your message"}');
+            return;
+        }
+
+        const recipientChatId = replyMatch ? replyMatch[1] : String(payload.chatId ?? '');
+        if (!/^-?\d+$/.test(recipientChatId)) {
+            await bot.sendMessage(chatId, 'Invalid /custom chat ID.');
+            return;
+        }
+        if (!replyMatch && recipientChatId === String(chatId)) {
+            await bot.sendMessage(chatId, 'Cannot send a custom message to the admin chat itself. Reply to a sender notification or use the sender chat ID.');
+            return;
+        }
+
+        try {
+            await bot.sendMessage(recipientChatId, payload.msg);
+            await bot.sendMessage(chatId, `Custom message delivered to ${recipientChatId}.`);
+        } catch (error) {
+            console.error(`Failed to deliver /custom message to ${recipientChatId}:`, error.message);
+            await bot.sendMessage(chatId, `Could not deliver the custom message to ${recipientChatId}.`);
+        }
     }
     else {
         // send a message to the chat acknowledging receipt of their message

@@ -21,7 +21,7 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
-The bot menu opens a chat-only Telegram Mini App at `https://blockchainsmiths.com/mini-app.html` (override with `MINI_APP_URL`). Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. Senders can message support in the app; the admin sees sender conversations and can reply from the same app. Messages are stored in MongoDB in `miniAppMessages` and update while the Mini App is open.
+The bot menu opens a chat-only Telegram Mini App at `https://blockchainsmiths.com/mini-app.html` (override with `MINI_APP_URL`). Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. Senders can message support in the app; the admin sees sender conversations and can reply from the same app. In regular bot chat, the admin can use Telegram's **Reply** action on a forwarded sender notification; plain-text replies and `/custom` replies are sent to that sender. `/custom` sent to the admin chat itself is rejected. Messages are stored in MongoDB in `miniAppMessages` and update while the Mini App is open.
 
 Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
