@@ -8,7 +8,9 @@ process.env.ADMIN_TELEGRAM_USER_ID = '999999';
 const sentMessages = [];
 const menuButtons = [];
 const commandLists = [];
+const callbackAnswers = [];
 const handlers = new Map();
+const savedUsers = [];
 let failSenderNotification = false;
 let failSenderReply = false;
 
@@ -29,6 +31,11 @@ class TelegramBotMock {
 
     setChatMenuButton(options) {
         menuButtons.push(options);
+        return Promise.resolve();
+    }
+
+    answerCallbackQuery(callbackId, options) {
+        callbackAnswers.push({ callbackId, options });
         return Promise.resolve();
     }
 
@@ -57,13 +64,17 @@ const addMock = (modulePath, exports) => {
 addMock('node-telegram-bot-api', TelegramBotMock);
 addMock('../src/models/user', { User: {}, Trans: {} });
 addMock('../src/services/botData', {
-    saveBotUser: async () => ({ result: 'saved' }),
+    saveBotUser: async (chatId, profile) => {
+        savedUsers.push({ chatId, profile });
+        return { result: 'saved' };
+    },
     saveUserTrans: async () => {},
     genKey: async () => {}
 });
 
 require('../src/bot');
 const handleMessage = handlers.get('message');
+const handleCallback = handlers.get('callback_query');
 
 test('sender notifications prompt an admin reply and relay it only to that sender', async () => {
     assert.equal(menuButtons[0].menu_button.type, 'commands');
@@ -76,19 +87,35 @@ test('sender notifications prompt an admin reply and relay it only to that sende
     )));
 
     await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: '/start'
+    });
+    const adminStart = sentMessages.find((message) => message.chatId === '900001');
+    assert.equal(adminStart.options.reply_markup.keyboard[0][0].text, 'Message sender by ID');
+
+    await handleMessage({
         chat: { id: 123456 },
         from: { id: 123456, first_name: 'Sender', username: 'Sender', is_bot: false },
         text: 'I need help'
     });
+    const savedSender = savedUsers.find((user) => user.chatId === 123456);
+    assert.ok(savedSender);
+    assert.equal(savedSender.profile.username, 'Sender');
+    assert.equal(savedSender.profile.firstName, 'Sender');
 
     const notification = sentMessages.find((message) => (
         message.chatId === '900001' && message.text.startsWith('New message received\n')
     ));
     assert.ok(notification);
-    assert.deepEqual(notification.options.reply_markup, {
-        force_reply: true,
-        input_field_placeholder: 'Reply to this sender'
-    });
+    assert.equal(
+        notification.options.reply_markup.inline_keyboard[0][0].text,
+        'Reply to sender'
+    );
+    assert.equal(
+        notification.options.reply_markup.inline_keyboard[0][0].callback_data,
+        'support_reply:123456'
+    );
     assert.match(notification.text, /Sender chat ID: 123456/);
     assert.match(notification.text, /Telegram user ID: 123456/);
     assert.match(notification.text, /@Sender/);
@@ -96,6 +123,70 @@ test('sender notifications prompt an admin reply and relay it only to that sende
     assert.ok(sentMessages.some((message) => (
         message.chatId === '123456'
         && message.text === 'The support team will contact you within 24-48 hours. For live support, you must be subscribed to one of our plans.'
+    )));
+
+    await handleCallback({
+        id: 'callback-1',
+        data: 'support_reply:123456',
+        from: { id: 900001 },
+        message: { chat: { id: 900001 } }
+    });
+    assert.ok(callbackAnswers.some((answer) => answer.callbackId === 'callback-1'));
+    const callbackPrompt = sentMessages.find((message) => (
+        message.chatId === '900001'
+        && message.text === 'Reply to sender 123456:\nEnter your message.'
+    ));
+    assert.equal(callbackPrompt.options.reply_markup.force_reply, true);
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: 'Reply from the button',
+        reply_to_message: {
+            from: { id: 999, is_bot: true },
+            text: callbackPrompt.text
+        }
+    });
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '123456' && message.text === 'Reply from the button'
+    )));
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: 'Message sender by ID'
+    });
+    const senderIdPrompt = sentMessages.find((message) => (
+        message.chatId === '900001' && message.text === 'Enter the sender chat ID you want to message.'
+    ));
+    assert.equal(senderIdPrompt.options.reply_markup.force_reply, true);
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: '765432',
+        reply_to_message: {
+            from: { id: 999, is_bot: true },
+            text: senderIdPrompt.text
+        }
+    });
+    const byIdPrompt = sentMessages.find((message) => (
+        message.chatId === '900001'
+        && message.text === 'Reply to sender 765432:\nEnter your message.'
+    ));
+    assert.ok(byIdPrompt);
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: 'Message sent using the ID button',
+        reply_to_message: {
+            from: { id: 999, is_bot: true },
+            text: byIdPrompt.text
+        }
+    });
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '765432' && message.text === 'Message sent using the ID button'
     )));
 
     await handleMessage({
@@ -106,6 +197,28 @@ test('sender notifications prompt an admin reply and relay it only to that sende
     assert.ok(sentMessages.some((message) => (
         message.chatId === '123456'
         && message.text === 'Transaction hash missing. Please make a transaction and submit its transaction hash.'
+    )));
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: '/reply 765432 Please check your account.'
+    });
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '765432' && message.text === 'Please check your account.'
+    )));
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '900001' && message.text === 'Message sent to sender 765432.'
+    )));
+
+    const sentCount = sentMessages.length;
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: '/reply 900001 Do not send to admin.'
+    });
+    assert.ok(!sentMessages.slice(sentCount).some((message) => (
+        message.text === 'Do not send to admin.'
     )));
 
     failSenderNotification = true;

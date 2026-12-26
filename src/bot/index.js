@@ -11,7 +11,9 @@ const adminTelegramUserId = /^\d+$/.test(adminChatId || '')
     ? adminChatId
     : process.env.ADMIN_TELEGRAM_USER_ID?.trim() || '';
 const adminTelegramUserIdNumber = Number(adminTelegramUserId);
-const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
+const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|reply|custom)(?:@\w+)?(?:\s|$)/;
+const messageByIdButton = 'Message sender by ID';
+const senderIdPromptText = 'Enter the sender chat ID you want to message.';
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
     { command: 'generate', description: 'Get activation key instructions' },
@@ -87,7 +89,40 @@ bot.on('message', async (msg) => {
         ? msg.reply_to_message.text?.match(/^New message received\nSender chat ID: (-?\d+)(?:\r?\n|$)/)
         : null;
 
-    if (repliedNotification) {
+    const repliedReplyPrompt = isAdminChat && msg.reply_to_message?.from?.is_bot
+        ? msg.reply_to_message.text?.match(/^Reply to sender (-?[1-9]\d{0,19}):\nEnter your message\.$/)
+        : null;
+    const repliedSenderIdPrompt = isAdminChat && msg.reply_to_message?.from?.is_bot
+        && msg.reply_to_message.text === senderIdPromptText;
+
+    if (repliedSenderIdPrompt) {
+        if (!isAdminUser) {
+            await bot.sendMessage(chatId, 'Only the configured admin can use this button.');
+            return;
+        }
+
+        const senderChatId = messageText.trim();
+        if (!/^[1-9]\d{0,19}$/.test(senderChatId)
+            || senderChatId === String(adminChatId)
+            || senderChatId === String(adminTelegramUserId)) {
+            await bot.sendMessage(chatId, 'Enter a valid sender chat ID, not the admin chat ID.');
+            return;
+        }
+
+        await bot.sendMessage(
+            chatId,
+            `Reply to sender ${senderChatId}:\nEnter your message.`,
+            {
+                reply_markup: {
+                    force_reply: true,
+                    input_field_placeholder: 'Message to sender'
+                }
+            }
+        );
+        return;
+    }
+
+    if (repliedNotification || repliedReplyPrompt) {
         if (!adminTelegramUserId || !isAdminUser) {
             await bot.sendMessage(chatId, 'Only the configured admin can reply to sender notifications.');
             return;
@@ -99,7 +134,9 @@ bot.on('message', async (msg) => {
             return;
         }
 
-        const senderChatId = repliedNotification[1];
+        const senderChatId = repliedNotification
+            ? repliedNotification[1]
+            : repliedReplyPrompt[1];
         if (senderChatId === String(adminChatId) || senderChatId === String(adminTelegramUserId)) {
             console.error('Ignored a sender notification reply that targeted the admin chat.');
             return;
@@ -112,6 +149,17 @@ bot.on('message', async (msg) => {
             console.error(`Failed to deliver admin reply to sender ${senderChatId}:`, error.message);
             await bot.sendMessage(chatId, `Could not deliver the reply to sender ${senderChatId}.`);
         }
+        return;
+    }
+
+    const isMessageByIdButton = isAdminChat && isAdminUser && messageText === messageByIdButton;
+    if (isMessageByIdButton) {
+        await bot.sendMessage(chatId, senderIdPromptText, {
+            reply_markup: {
+                force_reply: true,
+                input_field_placeholder: 'Sender chat ID'
+            }
+        });
         return;
     }
 
@@ -153,8 +201,10 @@ bot.on('message', async (msg) => {
                 `New message received\nSender chat ID: ${chatId}\nTelegram user ID: ${msg.from?.id ?? 'Unknown'}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`,
                 {
                     reply_markup: {
-                        force_reply: true,
-                        input_field_placeholder: 'Reply to this sender'
+                        inline_keyboard: [[{
+                            text: 'Reply to sender',
+                            callback_data: `support_reply:${chatId}`
+                        }]]
                     }
                 }
             );
@@ -215,7 +265,18 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             "#️⃣ /tx - to submit transaction hash \nexample : *'/tx 0xc3aa134b4c6f6a50c0793be907cef6dd272218c169e689be0bda371dbc3a7375'*\n" +
             "❓ /support – To get help\n\n" +
             "💡 Use the generated key on flashusdtgen.com to activate your Flash USDT service instantly!\n"
-            , { parse_mode: 'Markdown' });
+            , {
+                parse_mode: 'Markdown',
+                ...(isAdminChat && isAdminUser
+                    ? {
+                        reply_markup: {
+                            keyboard: [[{ text: messageByIdButton }]],
+                            resize_keyboard: true,
+                            is_persistent: true
+                        }
+                    }
+                    : {})
+            });
     }
     else if (messageText == '/support') {
         await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
@@ -445,6 +506,38 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             await bot.sendMessage(process.env.ADMIN_CHAT_ID, "Transaction processed!")
         }
     }
+    else if (/^\/reply(?:@\w+)?(?:\s|$)/.test(messageText)) {
+        if (!isAdminChat || !isAdminUser) {
+            await bot.sendMessage(chatId, 'Admin Only Command!');
+            return;
+        }
+
+        const replyPayload = messageText.replace(/^\/reply(?:@\w+)?\s*/, '');
+        const match = replyPayload.match(/^([1-9]\d{0,19})\s+([\s\S]+)$/);
+        if (!match) {
+            await bot.sendMessage(chatId, 'Usage: /reply <sender_chat_id> <message>');
+            return;
+        }
+
+        const recipientChatId = match[1];
+        const replyText = match[2].trim();
+        if (!replyText || replyText.length > 4096) {
+            await bot.sendMessage(chatId, 'Message must be 1-4096 characters.');
+            return;
+        }
+        if (recipientChatId === String(chatId) || recipientChatId === String(adminTelegramUserId)) {
+            await bot.sendMessage(chatId, 'Cannot send a reply to the admin chat or admin account.');
+            return;
+        }
+
+        try {
+            await bot.sendMessage(recipientChatId, replyText);
+            await bot.sendMessage(chatId, `Message sent to sender ${recipientChatId}.`);
+        } catch (error) {
+            console.error(`Failed to send admin message to sender ${recipientChatId}:`, error.message);
+            await bot.sendMessage(chatId, `Could not deliver the message to sender ${recipientChatId}.`);
+        }
+    }
     else if (custom == "/custom") {
         if (!isAdminChat) {
             await bot.sendMessage(chatId, 'Admin Only Command!');
@@ -494,6 +587,63 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
         );
         //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
         //bot.sendMessage(chatId, 'Type ' + '/start' + ' to get Started!');
+    }
+});
+
+bot.on('callback_query', async (query) => {
+    const replyMatch = query.data?.match(/^support_reply:(-?[1-9]\d{0,19})$/);
+    if (!replyMatch) {
+        return;
+    }
+
+    const chatId = query.message?.chat?.id;
+    const senderChatId = replyMatch[1];
+    if (!adminChatId || String(chatId) !== adminChatId
+        || !adminTelegramUserId || String(query.from?.id) !== adminTelegramUserId) {
+        try {
+            await bot.answerCallbackQuery(query.id, {
+                text: 'Only the configured admin can reply to sender notifications.',
+                show_alert: true
+            });
+        } catch (error) {
+            console.error('Failed to reject an unauthorized sender-reply button:', error.message);
+        }
+        return;
+    }
+
+    if (senderChatId === String(adminChatId) || senderChatId === String(adminTelegramUserId)) {
+        try {
+            await bot.answerCallbackQuery(query.id, {
+                text: 'Cannot reply to the admin chat.',
+                show_alert: true
+            });
+        } catch (error) {
+            console.error('Failed to reject an admin-targeted sender-reply button:', error.message);
+        }
+        return;
+    }
+
+    try {
+        await bot.answerCallbackQuery(query.id);
+    } catch (error) {
+        console.error('Failed to acknowledge the sender-reply button:', error.message);
+        return;
+    }
+
+    try {
+        await bot.sendMessage(
+            chatId,
+            `Reply to sender ${senderChatId}:\nEnter your message.`,
+            {
+                reply_markup: {
+                    force_reply: true,
+                    input_field_placeholder: 'Message to sender'
+                }
+            }
+        );
+    } catch (error) {
+        console.error(`Failed to prompt for a reply to sender ${senderChatId}:`, error.message);
+        await bot.sendMessage(chatId, 'Could not open the reply field. Please reply directly to the sender notification.');
     }
 });
 

@@ -21,7 +21,9 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
-When someone messages or sends a command to the bot, it forwards their chat ID, Telegram user ID, name, username, and message to the configured admin chat with Telegram's **Reply** prompt. Reply directly to that notification and the bot sends the admin's text to the sender. Sender messages are not saved as chat history. A sender must have started the bot before Telegram permits the bot to message them.
+Sender notifications include a **Reply to sender** button that opens a reply prompt. To message by ID instead, send `/start` in the configured admin chat, tap **Message sender by ID**, and enter the sender chat ID and message when prompted. The admin can also use `/reply <sender_chat_id> <message>`. The bot confirms successful delivery and rejects attempts to message the admin chat or account.
+
+When someone messages or sends a command to the bot, it forwards their chat ID, Telegram user ID, name, username, and message to the configured admin chat. Sender messages are not saved as chat history. A sender must have started the bot before Telegram permits the bot to message them.
 
 Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
