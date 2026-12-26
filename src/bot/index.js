@@ -7,6 +7,7 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
+const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
 const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
@@ -21,10 +22,16 @@ bot.setMyCommands(botCommands, { scope: { type: 'all_private_chats' } })
         console.error('Failed to configure the Telegram command menu:', error.message);
     });
 
-bot.setChatMenuButton({ menu_button: { type: 'commands' } })
-    .then(() => console.log('Telegram command menu button enabled.'))
+bot.setChatMenuButton({
+    menu_button: {
+        type: 'web_app',
+        text: 'Support chat',
+        web_app: { url: miniAppUrl }
+    }
+})
+    .then(() => console.log('Telegram Mini App menu button enabled.'))
     .catch((error) => {
-        console.error('Failed to enable the Telegram command menu button:', error.message);
+        console.error('Failed to enable the Telegram Mini App menu button:', error.message);
     });
 
 if (!adminChatId) {

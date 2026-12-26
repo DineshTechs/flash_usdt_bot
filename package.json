@@ -6,7 +6,8 @@
   "scripts": {
     "start": "env-cmd --silent node index.js",
     "dev": "env-cmd nodemon index.js -e js,html,env,hbs",
-    "pm2": "env-cmd --silent pm2 start index.js"
+    "pm2": "env-cmd --silent pm2 start index.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

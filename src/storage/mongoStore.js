@@ -38,7 +38,10 @@ const getDatabase = async () => {
                 await Promise.all([
                     database.collection('users').createIndex({ userChatId: 1 }, { unique: true }),
                     database.collection('transactions').createIndex({ txHashSubmitted: 1 }, { unique: true }),
-                    database.collection('blocklist').createIndex({ userChatId: 1 }, { unique: true })
+                    database.collection('blocklist').createIndex({ userChatId: 1 }, { unique: true }),
+                    database.collection('miniAppMessages').createIndex({ id: 1 }, { unique: true }),
+                    database.collection('miniAppMessages').createIndex({ userId: 1, createdAt: 1 }),
+                    database.collection('miniAppMessages').createIndex({ createdAt: -1 })
                 ]);
                 return database;
             })
@@ -67,6 +70,36 @@ const findAll = async (collection) => {
     const database = await getDatabase();
     const records = await database.collection(collection).find().toArray();
     return records.map(withoutMongoId);
+};
+
+const findMany = async (collection, query, options = {}) => {
+    const database = await getDatabase();
+    let cursor = database.collection(collection).find(query);
+    if (options.sort) {
+        cursor = cursor.sort(options.sort);
+    }
+    if (options.limit) {
+        cursor = cursor.limit(options.limit);
+    }
+    return (await cursor.toArray()).map(withoutMongoId);
+};
+
+const findLatestMessagesByUser = async (limit = 100) => {
+    const database = await getDatabase();
+    const messages = await database.collection('miniAppMessages').aggregate([
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: '$userId', message: { $first: '$$ROOT' } } },
+        { $sort: { 'message.createdAt': -1 } },
+        { $limit: limit },
+        { $replaceRoot: { newRoot: '$message' } }
+    ]).toArray();
+    return messages.map(withoutMongoId);
+};
+
+const insertOne = async (collection, record) => {
+    const database = await getDatabase();
+    await database.collection(collection).insertOne(record);
+    return record;
 };
 
 const save = async (collection, keyField, record) => {
@@ -176,4 +209,4 @@ const importLegacyJson = async (legacyFilePath) => {
     return true;
 };
 
-module.exports = { connect, findOne, findAll, save, importLegacyJson };
+module.exports = { connect, findOne, findAll, findMany, findLatestMessagesByUser, insertOne, save, importLegacyJson };

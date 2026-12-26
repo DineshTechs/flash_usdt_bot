@@ -12,7 +12,7 @@ Telegram bot and static website served by an Express application.
 
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env`.
-3. Set `BOTTOKEN`, `ADMIN_CHAT_ID`, and `MONGODB_URI` in `.env`.
+3. Set `BOTTOKEN`, `ADMIN_CHAT_ID`, and `MONGODB_URI` in `.env`. Set `ADMIN_TELEGRAM_USER_ID` to the admin's personal Telegram user ID if `ADMIN_CHAT_ID` is a group chat ID.
 4. Start the application with `npm start`, or use `npm run dev` during development.
 
 `ADMIN_CHAT_ID` is the Telegram chat ID that receives owner notifications. Keep `.env` private and do not commit real credentials.
@@ -21,9 +21,11 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
+The bot menu opens a chat-only Telegram Mini App at `https://blockchainsmiths.com/mini-app.html` (override with `MINI_APP_URL`). Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. Senders can message support in the app; the admin sees sender conversations and can reply from the same app. Messages are stored in MongoDB in `miniAppMessages` and update while the Mini App is open.
+
 Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
-Render Free web services can spin down after 15 minutes without inbound traffic. A scheduled request to `/ping` may wake the service, but is not guaranteed to prevent sleep; use a paid always-on web service if the bot must remain continuously available. The bot registers its command list and enables the commands menu button at startup. If Telegram still shows no menu after deploying, verify the bot is in a private chat, send `/start`, and check the Render logs for command setup errors.
+Render Free web services can spin down after 15 minutes without inbound traffic. A scheduled request to `/ping` may wake the service, but is not guaranteed to prevent sleep; use a paid always-on web service if the bot must remain continuously available. At startup, the bot registers its command list and enables the Mini App menu button. If the menu button does not appear, verify the bot is in a private chat, send `/start`, and check the Render logs for Telegram setup errors.
 
 ## Project structure
 
@@ -33,14 +35,15 @@ src/
   server.js           Application startup
   bot/                Telegram bot and its image assets
   models/             User, transaction, and blocklist models
-  routes/             HTTP routes
-  services/           Bot data and activation-key services
+  routes/             HTTP and Mini App API routes
+  services/           Bot data, activation-key, and Mini App auth services
   storage/            MongoDB persistence
 public/               Static website and browser assets
+  mini-app.html       Telegram support chat Mini App
 index.js              Root startup entry point
 ```
 
-User profiles, submitted transactions, and blocklist records are stored in MongoDB in the `users`, `transactions`, and `blocklist` collections. User chat IDs are stored as strings with a unique index, so each chat has one user profile that is updated whenever they contact the bot.
+User profiles, submitted transactions, blocklist records, and Mini App chat messages are stored in MongoDB in the `users`, `transactions`, `blocklist`, and `miniAppMessages` collections. User chat IDs are stored as strings with a unique index, so each chat has one user profile that is updated whenever they contact the bot.
 
 ### Configure MongoDB on Render
 
