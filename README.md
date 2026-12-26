@@ -21,7 +21,7 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
-Users see the bot's commands menu; only the configured admin sees the Mini App button. Telegram uses the same chat menu button for this Mini App, rather than showing it as a separate button. Open the bot's private chat as the admin and tap the menu button; if needed, send `/app` to get an **Open Support Inbox** button. Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. Senders message support in the regular bot chat, and their messages appear in the admin inbox. The admin can open a conversation by sender chat ID or browse senders active on a selected date (UTC; defaults to today). A sender must have started the bot for their chat ID to be available. Admin replies from the Mini App are delivered to senders through Telegram; the admin can also use Telegram's **Reply** action on a forwarded sender notification. A `/custom` command sent as a reply is routed to that sender, and `/custom` targeting the admin chat itself is rejected. Messages are stored in MongoDB in `miniAppMessages`.
+Users see the bot's commands menu; only the configured admin sees the Mini App button. Telegram uses the same chat menu button for this Mini App, rather than showing it as a separate button. Open the bot's private chat as the admin and tap the menu button; if needed, send `/app` to get an **Open Support Inbox** button. Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. When someone messages or sends a command to the bot, the bot forwards their chat ID, Telegram user ID, name, username, and message to the configured admin chat. In the Mini App, enter the sender chat ID from that notification and send a reply; the bot delivers the message to the sender. The bot does not keep Mini App message history or use Telegram reply-to-notification routing. A sender must have started the bot before Telegram permits the bot to message them.
 
 Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
@@ -39,11 +39,11 @@ src/
   services/           Bot data, activation-key, and Mini App auth services
   storage/            MongoDB persistence
 public/               Static website and browser assets
-  mini-app.html       Telegram support chat Mini App
+  mini-app.html       Admin-only sender reply form
 index.js              Root startup entry point
 ```
 
-User profiles, submitted transactions, blocklist records, and Mini App chat messages are stored in MongoDB in the `users`, `transactions`, `blocklist`, and `miniAppMessages` collections. User chat IDs are stored as strings with a unique index, so each chat has one user profile that is updated whenever they contact the bot.
+User profiles, submitted transactions, and blocklist records are stored in MongoDB in the `users`, `transactions`, and `blocklist` collections. User chat IDs are stored as strings with a unique index, so each chat has one user profile that is updated whenever they contact the bot.
 
 ### Configure MongoDB on Render
 

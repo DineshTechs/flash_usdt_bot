@@ -6,7 +6,6 @@ process.env.ADMIN_CHAT_ID = '900001';
 process.env.ADMIN_TELEGRAM_USER_ID = '999999';
 
 const sentMessages = [];
-const savedChatMessages = [];
 const menuButtons = [];
 const commandLists = [];
 const handlers = new Map();
@@ -58,16 +57,11 @@ addMock('../src/services/botData', {
     saveUserTrans: async () => {},
     genKey: async () => {}
 });
-addMock('../src/services/miniAppChat', {
-    saveChatMessage: async (message) => {
-        savedChatMessages.push(message);
-    }
-});
 
 require('../src/bot');
 const handleMessage = handlers.get('message');
 
-test('admin replies and /custom messages go to the sender, not back to admin', async () => {
+test('sender notifications identify the sender and admin replies do not create a relay loop', async () => {
     assert.equal(menuButtons[0].menu_button.type, 'commands');
     assert.equal(menuButtons[1].chat_id, 900001);
     assert.equal(menuButtons[1].menu_button.type, 'web_app');
@@ -87,7 +81,7 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
 
     await handleMessage({
         chat: { id: 123456 },
-        from: { id: 123456, first_name: 'Sender', is_bot: false },
+        from: { id: 123456, first_name: 'Sender', username: 'Sender', is_bot: false },
         text: 'I need help'
     });
 
@@ -95,10 +89,10 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
         message.chatId === '900001' && message.text.startsWith('New message received\n')
     ));
     assert.ok(notification);
-    assert.equal(notification.options.reply_markup.force_reply.force_reply, true);
     assert.match(notification.text, /Sender chat ID: 123456/);
-    assert.equal(savedChatMessages[0].senderType, 'user');
-    assert.equal(savedChatMessages[0].userId, 123456);
+    assert.match(notification.text, /Telegram user ID: 123456/);
+    assert.match(notification.text, /@Sender/);
+    assert.match(notification.text, /I need help/);
     assert.ok(sentMessages.some((message) => (
         message.chatId === '123456' && message.text.startsWith('Your message was sent to support.')
     )));
@@ -123,30 +117,20 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
             text: notification.text
         }
     });
-    assert.ok(sentMessages.some((message) => (
+    assert.ok(!sentMessages.some((message) => (
         message.chatId === '123456' && message.text === 'Here is the answer.'
-    )));
-    assert.ok(savedChatMessages.some((message) => (
-        message.senderType === 'admin' && message.text === 'Here is the answer.'
     )));
 
     await handleMessage({
         chat: { id: 900001 },
         from: { id: 900001, is_bot: false },
-        text: '/custom {"chatId":900001,"msg":"Custom answer"}',
-        reply_to_message: {
-            from: { id: 999, is_bot: true },
-            text: notification.text
-        }
+        text: '/custom {"chatId":123456,"msg":"Custom answer"}'
     });
     assert.ok(sentMessages.some((message) => (
         message.chatId === '123456' && message.text === 'Custom answer'
     )));
     assert.ok(!sentMessages.some((message) => (
         message.chatId === '900001' && message.text === 'Custom answer'
-    )));
-    assert.ok(savedChatMessages.some((message) => (
-        message.senderType === 'admin' && message.text === 'Custom answer'
     )));
 
     const messageCount = sentMessages.length;
@@ -156,4 +140,5 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
         text: '/custom {"chatId":900001,"msg":"Do not echo"}'
     });
     assert.ok(!sentMessages.slice(messageCount).some((message) => message.text === 'Do not echo'));
+
 });

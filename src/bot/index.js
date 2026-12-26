@@ -77,7 +77,6 @@ bot.on('polling_error', (error) => {
 const { User, Trans } = require('../models/user');
 const path = require('path');
 const { saveBotUser, saveUserTrans, genKey } = require('../services/botData');
-const { saveChatMessage } = require('../services/miniAppChat');
 const { transcode } = require('buffer');
 const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
 
@@ -91,43 +90,6 @@ bot.on('message', async (msg) => {
     const isAdminUser = adminTelegramUserId && String(msg.from?.id) === adminTelegramUserId;
 
     if (msg.from?.is_bot) {
-        return;
-    }
-
-    const replyMatch = isAdminChat && msg.reply_to_message?.from?.is_bot
-        ? msg.reply_to_message.text?.match(/^New message received\nSender chat ID: (\d+)(?:\r?\n|$)/)
-        : null;
-
-    if (isAdminChat && replyMatch
-        && (!adminTelegramUserId || String(msg.from?.id) !== adminTelegramUserId)) {
-        await bot.sendMessage(chatId, 'Set ADMIN_TELEGRAM_USER_ID to the admin user ID to enable replies from this chat.');
-        return;
-    }
-
-    if (isAdminChat && replyMatch && !adminCommands.test(messageText)) {
-        if (!messageText.trim()) {
-            await bot.sendMessage(chatId, 'Please reply with a text message.');
-            return;
-        }
-
-        const senderChatId = replyMatch[1];
-        try {
-            await bot.sendMessage(senderChatId, messageText);
-            try {
-                await saveChatMessage({
-                    userId: senderChatId,
-                    senderId: msg.from.id,
-                    senderType: 'admin',
-                    text: messageText
-                });
-            } catch (error) {
-                console.error('Delivered admin reply but failed to save it to chat history:', error.message);
-            }
-            await bot.sendMessage(chatId, `Reply delivered to sender ${senderChatId}.`);
-        } catch (error) {
-            console.error(`Failed to deliver admin reply to sender ${senderChatId}:`, error.message);
-            await bot.sendMessage(chatId, `Could not deliver the reply to sender ${senderChatId}.`);
-        }
         return;
     }
 
@@ -164,28 +126,9 @@ bot.on('message', async (msg) => {
         const messageContent = msg.text || msg.caption || '[Non-text message]';
 
         try {
-            await saveChatMessage({
-                userId: chatId,
-                senderId: msg.from?.id ?? chatId,
-                senderType: 'user',
-                text: messageContent
-            });
-        } catch (error) {
-            console.error('Failed to save incoming sender message for the Mini App inbox:', error.message);
-        }
-
-        try {
             await bot.sendMessage(
                 adminChatId,
-                `New message received\nSender chat ID: ${chatId}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`,
-                {
-                    reply_markup: {
-                        force_reply: {
-                            force_reply: true,
-                            input_field_placeholder: 'Reply to this sender'
-                        }
-                    }
-                }
+                `New message received\nSender chat ID: ${chatId}\nTelegram user ID: ${msg.from?.id ?? 'Unknown'}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`
             );
             supportNotificationSent = true;
             console.info('Forwarded sender message to the configured admin chat.');
@@ -506,28 +449,18 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             return;
         }
 
-        const recipientChatId = replyMatch ? replyMatch[1] : String(payload.chatId ?? '');
-        if (!/^-?\d+$/.test(recipientChatId)) {
+        const recipientChatId = String(payload.chatId ?? '');
+        if (!/^[1-9]\d{0,19}$/.test(recipientChatId)) {
             await bot.sendMessage(chatId, 'Invalid /custom chat ID.');
             return;
         }
-        if (!replyMatch && recipientChatId === String(chatId)) {
-            await bot.sendMessage(chatId, 'Cannot send a custom message to the admin chat itself. Reply to a sender notification or use the sender chat ID.');
+        if (recipientChatId === String(chatId) || recipientChatId === adminTelegramUserId) {
+            await bot.sendMessage(chatId, 'Cannot send a custom message to the admin chat or admin account.');
             return;
         }
 
         try {
             await bot.sendMessage(recipientChatId, payload.msg);
-            try {
-                await saveChatMessage({
-                    userId: recipientChatId,
-                    senderId: msg.from.id,
-                    senderType: 'admin',
-                    text: payload.msg
-                });
-            } catch (error) {
-                console.error('Delivered /custom message but failed to save it to chat history:', error.message);
-            }
             await bot.sendMessage(chatId, `Custom message delivered to ${recipientChatId}.`);
         } catch (error) {
             console.error(`Failed to deliver /custom message to ${recipientChatId}:`, error.message);
