@@ -7,6 +7,7 @@ if (!token || !/^\d+:[A-Za-z0-9_-]+$/.test(token)) {
 
 const bot = new TelegramBot(token, { polling: true });
 const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
+const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
     { command: 'generate', description: 'Get activation key instructions' },
@@ -54,6 +55,11 @@ const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
 bot.on('message', async (msg) => {
     const chatId = msg.chat.id;
     const messageText = msg.text || '';
+    const isAdminChat = adminChatId && String(chatId) === adminChatId;
+
+    if (msg.from?.is_bot || (isAdminChat && !adminCommands.test(messageText))) {
+        return;
+    }
 
     try {
         await saveBotUser(chatId, {
