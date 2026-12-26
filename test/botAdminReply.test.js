@@ -94,7 +94,8 @@ test('sender notifications prompt an admin reply and relay it only to that sende
     assert.match(notification.text, /@Sender/);
     assert.match(notification.text, /I need help/);
     assert.ok(sentMessages.some((message) => (
-        message.chatId === '123456' && message.text.startsWith('Your message was sent to support.')
+        message.chatId === '123456'
+        && message.text === 'The support team will contact you within 24-48 hours. For live support, you must be subscribed to one of our plans.'
     )));
 
     failSenderNotification = true;

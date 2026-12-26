@@ -486,7 +486,7 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             isAdminUser
                 ? 'This is the admin account, so your message was not forwarded to support. Test sender messages from another Telegram account.'
                 : supportNotificationSent
-                    ? 'Your message was sent to support. Reply here and the admin can respond.'
+                    ? 'The support team will contact you within 24-48 hours. For live support, you must be subscribed to one of our plans.'
                     : 'We could not deliver your message to support. Please try again later.'
         );
         //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
