@@ -157,6 +157,7 @@ bot.on('message', async (msg) => {
         console.error(`Failed to save Telegram user in MongoDB (${errorName})${errorCode}: ${errorMessage}`);
     }
 
+    let supportNotificationSent = false;
     if (adminChatId && !isAdminUser) {
         const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Unknown';
         const senderUsername = msg.from?.username ? `@${msg.from.username}` : 'No username';
@@ -186,6 +187,7 @@ bot.on('message', async (msg) => {
                     }
                 }
             );
+            supportNotificationSent = true;
         } catch (error) {
             console.error('Failed to notify the bot owner about an incoming message:', error.message);
         }
@@ -534,9 +536,11 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
     else {
         await bot.sendMessage(
             chatId,
-            adminChatId
-                ? 'Your message was sent to support. Reply here and the admin can respond.'
-                : '👋Hi\nWelcome to the Flash⚡ USDT Activation Key🔑 Bot!\n\nType /start to learn more.'
+            isAdminUser
+                ? 'This is the admin account, so your message was not forwarded to support. Test sender messages from another Telegram account.'
+                : supportNotificationSent
+                    ? 'Your message was sent to support. Reply here and the admin can respond.'
+                    : 'We could not deliver your message to support. Please try again later.'
         );
         //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
         //bot.sendMessage(chatId, 'Type ' + '/start' + ' to get Started!');
