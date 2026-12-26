@@ -11,7 +11,7 @@ const adminTelegramUserId = process.env.ADMIN_TELEGRAM_USER_ID?.trim()
     || (/^\d+$/.test(adminChatId || '') ? adminChatId : '');
 const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
 const adminTelegramUserIdNumber = Number(adminTelegramUserId);
-const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
+const adminCommands = /^\/(?:start|generate|support|app|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
     { command: 'generate', description: 'Get activation key instructions' },
@@ -32,6 +32,15 @@ bot.setChatMenuButton({ menu_button: { type: 'commands' } })
     });
 
 if (Number.isSafeInteger(adminTelegramUserIdNumber) && adminTelegramUserIdNumber > 0) {
+    bot.setMyCommands(
+        [...botCommands, { command: 'app', description: 'Open the admin support inbox' }],
+        { scope: { type: 'chat', chat_id: adminTelegramUserIdNumber } }
+    )
+        .then(() => console.log('Admin Mini App command enabled.'))
+        .catch((error) => {
+            console.error('Failed to configure the admin Mini App command:', error.message);
+        });
+
     bot.setChatMenuButton({
         chat_id: adminTelegramUserIdNumber,
         menu_button: {
@@ -78,6 +87,7 @@ bot.on('message', async (msg) => {
     const chatId = msg.chat.id;
     const messageText = msg.text || '';
     const isAdminChat = adminChatId && String(chatId) === adminChatId;
+    const isAdminUser = adminTelegramUserId && String(msg.from?.id) === adminTelegramUserId;
 
     if (msg.from?.is_bot) {
         return;
@@ -146,7 +156,7 @@ bot.on('message', async (msg) => {
         console.error(`Failed to save Telegram user in MongoDB (${errorName})${errorCode}: ${errorMessage}`);
     }
 
-    if (adminChatId && String(chatId) !== adminChatId) {
+    if (adminChatId && !isAdminUser) {
         const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Unknown';
         const senderUsername = msg.from?.username ? `@${msg.from.username}` : 'No username';
         const messageContent = msg.text || msg.caption || '[Non-text message]';
@@ -234,6 +244,21 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
     }
     else if (messageText == '/support') {
         await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
+    }
+    else if (/^\/app(?:@\w+)?$/.test(messageText)) {
+        if (!isAdminUser || String(chatId) !== adminTelegramUserId) {
+            await bot.sendMessage(chatId, 'The support inbox is available only in the configured admin private chat.');
+            return;
+        }
+
+        await bot.sendMessage(chatId, 'Open the admin support inbox:', {
+            reply_markup: {
+                inline_keyboard: [[{
+                    text: 'Open Support Inbox',
+                    web_app: { url: miniAppUrl }
+                }]]
+            }
+        });
     }
     else if (/^\/broadcast(?:@\w+)?(?:\s|$)/.test(messageText)) {
         if (!adminChatId || String(chatId) !== adminChatId) {

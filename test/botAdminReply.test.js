@@ -8,6 +8,7 @@ process.env.ADMIN_TELEGRAM_USER_ID = '900001';
 const sentMessages = [];
 const savedChatMessages = [];
 const menuButtons = [];
+const commandLists = [];
 const handlers = new Map();
 
 class TelegramBotMock {
@@ -20,7 +21,8 @@ class TelegramBotMock {
         return this;
     }
 
-    setMyCommands() {
+    setMyCommands(commands, options) {
+        commandLists.push({ commands, options });
         return Promise.resolve();
     }
 
@@ -64,6 +66,19 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
     assert.equal(menuButtons[0].menu_button.type, 'commands');
     assert.equal(menuButtons[1].chat_id, 900001);
     assert.equal(menuButtons[1].menu_button.type, 'web_app');
+    assert.ok(commandLists.some(({ commands, options }) => (
+        options.scope.type === 'chat'
+        && options.scope.chat_id === 900001
+        && commands.some((command) => command.command === 'app')
+    )));
+
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: '/app'
+    });
+    const appButton = sentMessages.find((message) => message.text === 'Open the admin support inbox:');
+    assert.equal(appButton.options.reply_markup.inline_keyboard[0][0].web_app.url, 'https://blockchainsmiths.com/mini-app.html');
 
     await handleMessage({
         chat: { id: 123456 },
