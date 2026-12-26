@@ -21,9 +21,9 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
-The server pings `SELF_PING_URL` every five minutes. It defaults to `https://blockchainsmiths.com/`; set `SELF_PING_URL` to a different HTTPS URL if needed. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
+Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
-Render Free web services can spin down after 15 minutes without inbound traffic. A self-ping can help keep an active instance receiving requests, but is not a guaranteed way to prevent sleep; use a paid always-on web service if the bot must remain continuously available. The bot registers its command list and enables the commands menu button at startup. If Telegram still shows no menu after deploying, verify the bot is in a private chat, send `/start`, and check the Render logs for command setup errors.
+Render Free web services can spin down after 15 minutes without inbound traffic. A scheduled request to `/ping` may wake the service, but is not guaranteed to prevent sleep; use a paid always-on web service if the bot must remain continuously available. The bot registers its command list and enables the commands menu button at startup. If Telegram still shows no menu after deploying, verify the bot is in a private chat, send `/start`, and check the Render logs for command setup errors.
 
 ## Project structure
 

@@ -1,8 +1,6 @@
-const https = require('https');
 const mongoStore = require('./storage/mongoStore');
 
 const port = Number(process.env.PORT) || 3000;
-const selfPingUrl = process.env.SELF_PING_URL?.trim() || 'https://blockchainsmiths.com/';
 
 const startServer = async () => {
     await mongoStore.connect();
@@ -22,39 +20,6 @@ const startServer = async () => {
     app.listen(port, () => {
         console.log(`Server is listening on port ${port}`);
     });
-
-    let selfPingTarget;
-    try {
-        selfPingTarget = new URL(selfPingUrl);
-    } catch (error) {
-        console.error('Self-ping is disabled because its URL is invalid:', error.message);
-        return;
-    }
-
-    if (selfPingTarget.protocol !== 'https:') {
-        console.error('Self-ping is disabled because its URL must use HTTPS.');
-        return;
-    }
-
-    const pingServer = () => {
-        const request = https.get(selfPingTarget, (response) => {
-            response.resume();
-            if (response.statusCode < 200 || response.statusCode >= 400) {
-                console.error(`Self-ping returned HTTP ${response.statusCode}.`);
-            }
-        });
-
-        request.setTimeout(10_000, () => {
-            request.destroy(new Error('Self-ping request timed out.'));
-        });
-
-        request.on('error', (error) => {
-            console.error('Self-ping failed:', error.message);
-        });
-    };
-
-    pingServer();
-    setInterval(pingServer, 5 * 60 * 1000);
 };
 
 startServer().catch((error) => {
