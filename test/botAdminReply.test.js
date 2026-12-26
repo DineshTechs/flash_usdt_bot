@@ -98,6 +98,16 @@ test('sender notifications prompt an admin reply and relay it only to that sende
         && message.text === 'The support team will contact you within 24-48 hours. For live support, you must be subscribed to one of our plans.'
     )));
 
+    await handleMessage({
+        chat: { id: 123456 },
+        from: { id: 123456, first_name: 'Sender', is_bot: false },
+        text: '/tx'
+    });
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '123456'
+        && message.text === 'Transaction hash missing. Please make a transaction and submit its transaction hash.'
+    )));
+
     failSenderNotification = true;
     await handleMessage({
         chat: { id: 456789 },

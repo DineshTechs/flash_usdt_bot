@@ -296,6 +296,9 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
             await bot.sendMessage(chatId, 'Could not load the saved user list. Check the server logs.');
         }
     }
+    else if (/^\/tx(?:@\w+)?$/.test(messageText.trim())) {
+        await bot.sendMessage(chatId, 'Transaction hash missing. Please make a transaction and submit its transaction hash.');
+    }
     else if (subs == "/tx ") {
         const trans = messageText.replace("/tx ", "")
         const trxs = await Trans.findOne({ "txHashSubmitted": trans })
