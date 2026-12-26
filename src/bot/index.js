@@ -10,6 +10,7 @@ const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
 const adminTelegramUserId = process.env.ADMIN_TELEGRAM_USER_ID?.trim()
     || (/^\d+$/.test(adminChatId || '') ? adminChatId : '');
 const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
+const adminTelegramUserIdNumber = Number(adminTelegramUserId);
 const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
@@ -24,17 +25,28 @@ bot.setMyCommands(botCommands, { scope: { type: 'all_private_chats' } })
         console.error('Failed to configure the Telegram command menu:', error.message);
     });
 
-bot.setChatMenuButton({
-    menu_button: {
-        type: 'web_app',
-        text: 'Support chat',
-        web_app: { url: miniAppUrl }
-    }
-})
-    .then(() => console.log('Telegram Mini App menu button enabled.'))
+bot.setChatMenuButton({ menu_button: { type: 'commands' } })
+    .then(() => console.log('Telegram commands menu button enabled for users.'))
     .catch((error) => {
-        console.error('Failed to enable the Telegram Mini App menu button:', error.message);
+        console.error('Failed to enable the Telegram commands menu button:', error.message);
     });
+
+if (Number.isSafeInteger(adminTelegramUserIdNumber) && adminTelegramUserIdNumber > 0) {
+    bot.setChatMenuButton({
+        chat_id: adminTelegramUserIdNumber,
+        menu_button: {
+            type: 'web_app',
+            text: 'Support inbox',
+            web_app: { url: miniAppUrl }
+        }
+    })
+        .then(() => console.log('Admin Telegram Mini App menu button enabled.'))
+        .catch((error) => {
+            console.error('Failed to enable the admin Mini App menu button:', error.message);
+        });
+} else {
+    console.error('Admin Mini App menu is disabled; set ADMIN_TELEGRAM_USER_ID to a positive Telegram user ID.');
+}
 
 if (!adminChatId) {
     console.error('ADMIN_CHAT_ID is not set; incoming message notifications are disabled.');
@@ -55,6 +67,7 @@ bot.on('polling_error', (error) => {
 const { User, Trans } = require('../models/user');
 const path = require('path');
 const { saveBotUser, saveUserTrans, genKey } = require('../services/botData');
+const { saveChatMessage } = require('../services/miniAppChat');
 const { transcode } = require('buffer');
 const photo1Path = path.join(__dirname, 'assets', 'tx1.png');
 
@@ -89,6 +102,16 @@ bot.on('message', async (msg) => {
         const senderChatId = replyMatch[1];
         try {
             await bot.sendMessage(senderChatId, messageText);
+            try {
+                await saveChatMessage({
+                    userId: senderChatId,
+                    senderId: msg.from.id,
+                    senderType: 'admin',
+                    text: messageText
+                });
+            } catch (error) {
+                console.error('Delivered admin reply but failed to save it to chat history:', error.message);
+            }
             await bot.sendMessage(chatId, `Reply delivered to sender ${senderChatId}.`);
         } catch (error) {
             console.error(`Failed to deliver admin reply to sender ${senderChatId}:`, error.message);
@@ -127,6 +150,17 @@ bot.on('message', async (msg) => {
         const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Unknown';
         const senderUsername = msg.from?.username ? `@${msg.from.username}` : 'No username';
         const messageContent = msg.text || msg.caption || '[Non-text message]';
+
+        try {
+            await saveChatMessage({
+                userId: chatId,
+                senderId: msg.from?.id ?? chatId,
+                senderType: 'user',
+                text: messageContent
+            });
+        } catch (error) {
+            console.error('Failed to save incoming sender message for the Mini App inbox:', error.message);
+        }
 
         try {
             await bot.sendMessage(
@@ -455,6 +489,16 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
 
         try {
             await bot.sendMessage(recipientChatId, payload.msg);
+            try {
+                await saveChatMessage({
+                    userId: recipientChatId,
+                    senderId: msg.from.id,
+                    senderType: 'admin',
+                    text: payload.msg
+                });
+            } catch (error) {
+                console.error('Delivered /custom message but failed to save it to chat history:', error.message);
+            }
             await bot.sendMessage(chatId, `Custom message delivered to ${recipientChatId}.`);
         } catch (error) {
             console.error(`Failed to deliver /custom message to ${recipientChatId}:`, error.message);
@@ -462,9 +506,11 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
         }
     }
     else {
-        // send a message to the chat acknowledging receipt of their message
-        await bot.sendMessage(chatId, '👋Hi' + '\n' + 'Welcome to the Flash⚡ USDT Activation Key🔑 Bot!' + '\n' + '\n' + 'ℹ️  Type ' + '/generate' + ' to get to generate activation key 🚀\n' +
-            "ℹ️ Type /start to learn more about this bot and how it works!🚀"
+        await bot.sendMessage(
+            chatId,
+            adminChatId
+                ? 'Your message was sent to support. Reply here and the admin can respond.'
+                : '👋Hi\nWelcome to the Flash⚡ USDT Activation Key🔑 Bot!\n\nType /start to learn more.'
         );
         //bot.sendMessage(chatId, 'Welcome to the Flash USDT Activation Key Bot!');
         //bot.sendMessage(chatId, 'Type ' + '/start' + ' to get Started!');

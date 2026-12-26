@@ -1,8 +1,8 @@
-const { randomUUID } = require('crypto');
 const express = require('express');
 const mongoStore = require('../storage/mongoStore');
 const { User } = require('../models/user');
-const { saveBotUser } = require('../services/botData');
+const bot = require('../bot');
+const { saveChatMessage } = require('../services/miniAppChat');
 const { validateTelegramWebAppData } = require('../services/telegramWebApp');
 
 const router = express.Router();
@@ -33,31 +33,18 @@ router.get('/session', async (req, res) => {
     const user = req.telegramUser;
     const admin = isAdmin(user);
 
-    try {
-        if (!admin) {
-            await saveBotUser(user.id, {
-                telegramUserId: user.id,
-                username: user.username,
-                firstName: user.first_name,
-                lastName: user.last_name,
-                languageCode: user.language_code,
-                isPremium: user.is_premium,
-                isBot: user.is_bot
-            });
-        }
-
-        res.json({
-            user: {
-                id: String(user.id),
-                firstName: user.first_name || '',
-                username: user.username || ''
-            },
-            isAdmin: admin
-        });
-    } catch (error) {
-        console.error('Failed to initialize the Telegram Mini App session:', error.message);
-        res.status(500).json({ error: 'Could not load the Mini App session.' });
+    if (!admin) {
+        return res.status(403).json({ error: 'This Mini App is available to the admin only.' });
     }
+
+    res.json({
+        user: {
+            id: String(user.id),
+            firstName: user.first_name || '',
+            username: user.username || ''
+        },
+        isAdmin: true
+    });
 });
 
 router.get('/conversations', async (req, res) => {
@@ -94,10 +81,11 @@ router.get('/conversations', async (req, res) => {
 });
 
 router.get('/messages', async (req, res) => {
-    const admin = isAdmin(req.telegramUser);
-    const userId = admin
-        ? (typeof req.query.userId === 'string' ? req.query.userId : '')
-        : String(req.telegramUser.id);
+    if (!isAdmin(req.telegramUser)) {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
+
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
 
     if (!isTelegramUserId(userId) || userId === adminTelegramUserId) {
         return res.status(400).json({ error: 'A valid conversation is required.' });
@@ -138,11 +126,12 @@ router.get('/messages', async (req, res) => {
 });
 
 router.post('/messages', async (req, res) => {
-    const admin = isAdmin(req.telegramUser);
+    if (!isAdmin(req.telegramUser)) {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
+
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const userId = admin
-        ? (typeof body.userId === 'string' ? body.userId : '')
-        : String(req.telegramUser.id);
+    const userId = typeof body.userId === 'string' ? body.userId : '';
     const text = typeof body.text === 'string' ? body.text.trim() : '';
 
     if (!isTelegramUserId(userId) || userId === adminTelegramUserId) {
@@ -157,18 +146,28 @@ router.post('/messages', async (req, res) => {
             return res.status(404).json({ error: 'Sender not found.' });
         }
 
-        const message = {
-            id: randomUUID(),
-            userId,
-            senderType: admin ? 'admin' : 'user',
-            senderId: String(req.telegramUser.id),
-            text,
-            createdAt: new Date()
-        };
-        await mongoStore.insertOne('miniAppMessages', message);
+        try {
+            await bot.sendMessage(userId, text);
+        } catch (error) {
+            console.error('Failed to deliver Mini App message to sender:', error.message);
+            return res.status(502).json({ error: 'Could not deliver the message to the sender.' });
+        }
+
+        let message;
+        try {
+            message = await saveChatMessage({
+                userId,
+                senderId: req.telegramUser.id,
+                senderType: 'admin',
+                text
+            });
+        } catch (error) {
+            console.error('Delivered Mini App message but failed to save it:', error.message);
+            return res.status(500).json({ error: 'The message was delivered but could not be saved to chat history.' });
+        }
         res.status(201).json({ message });
     } catch (error) {
-        console.error('Failed to save Mini App message:', error.message);
+        console.error('Failed to send Mini App message:', error.message);
         res.status(500).json({ error: 'Could not send message.' });
     }
 });

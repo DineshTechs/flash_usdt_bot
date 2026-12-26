@@ -6,6 +6,8 @@ process.env.ADMIN_CHAT_ID = '900001';
 process.env.ADMIN_TELEGRAM_USER_ID = '900001';
 
 const sentMessages = [];
+const savedChatMessages = [];
+const menuButtons = [];
 const handlers = new Map();
 
 class TelegramBotMock {
@@ -22,7 +24,8 @@ class TelegramBotMock {
         return Promise.resolve();
     }
 
-    setChatMenuButton() {
+    setChatMenuButton(options) {
+        menuButtons.push(options);
         return Promise.resolve();
     }
 
@@ -48,11 +51,20 @@ addMock('../src/services/botData', {
     saveUserTrans: async () => {},
     genKey: async () => {}
 });
+addMock('../src/services/miniAppChat', {
+    saveChatMessage: async (message) => {
+        savedChatMessages.push(message);
+    }
+});
 
 require('../src/bot');
 const handleMessage = handlers.get('message');
 
 test('admin replies and /custom messages go to the sender, not back to admin', async () => {
+    assert.equal(menuButtons[0].menu_button.type, 'commands');
+    assert.equal(menuButtons[1].chat_id, 900001);
+    assert.equal(menuButtons[1].menu_button.type, 'web_app');
+
     await handleMessage({
         chat: { id: 123456 },
         from: { id: 123456, first_name: 'Sender', is_bot: false },
@@ -65,6 +77,8 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
     assert.ok(notification);
     assert.equal(notification.options.reply_markup.force_reply.force_reply, true);
     assert.match(notification.text, /Sender chat ID: 123456/);
+    assert.equal(savedChatMessages[0].senderType, 'user');
+    assert.equal(savedChatMessages[0].userId, 123456);
 
     await handleMessage({
         chat: { id: 900001 },
@@ -78,6 +92,8 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
     assert.ok(sentMessages.some((message) => (
         message.chatId === '123456' && message.text === 'Here is the answer.'
     )));
+    assert.equal(savedChatMessages[1].senderType, 'admin');
+    assert.equal(savedChatMessages[1].text, 'Here is the answer.');
 
     await handleMessage({
         chat: { id: 900001 },
@@ -94,6 +110,7 @@ test('admin replies and /custom messages go to the sender, not back to admin', a
     assert.ok(!sentMessages.some((message) => (
         message.chatId === '900001' && message.text === 'Custom answer'
     )));
+    assert.equal(savedChatMessages[2].text, 'Custom answer');
 
     const messageCount = sentMessages.length;
     await handleMessage({

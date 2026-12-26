@@ -7,6 +7,7 @@ const botToken = '123456789:test-mini-app-token';
 const adminId = '900001';
 const users = new Map();
 const messages = [];
+const botDeliveries = [];
 
 process.env.BOTTOKEN = botToken;
 process.env.ADMIN_TELEGRAM_USER_ID = adminId;
@@ -40,6 +41,12 @@ addMock('../src/storage/mongoStore', {
     }
 });
 
+addMock('../src/bot', {
+    sendMessage: async (chatId, text) => {
+        botDeliveries.push({ chatId: String(chatId), text });
+    }
+});
+
 class User {
     static async findOne({ userChatId }) {
         return users.get(String(userChatId)) || null;
@@ -51,10 +58,17 @@ class User {
 }
 
 addMock('../src/models/user', { User });
-addMock('../src/services/botData', {
-    saveBotUser: async (id, profile) => {
-        const userChatId = String(id);
-        users.set(userChatId, { userChatId, ...profile });
+addMock('../src/services/miniAppChat', {
+    saveChatMessage: async (message) => {
+        const saved = {
+            id: `message-${messages.length + 1}`,
+            ...message,
+            userId: String(message.userId),
+            senderId: String(message.senderId),
+            createdAt: new Date()
+        };
+        messages.push(saved);
+        return saved;
     }
 });
 
@@ -94,30 +108,35 @@ test('Telegram Mini App authenticates users and restricts sender/admin chat acce
         await new Promise((resolve) => server.once('listening', resolve));
         const baseUrl = `http://127.0.0.1:${server.address().port}`;
         const senderData = createInitData({ id: 101, first_name: 'Sender' });
-        const otherData = createInitData({ id: 202, first_name: 'Other' });
         const adminData = createInitData({ id: Number(adminId), first_name: 'Admin' });
 
-        assert.equal((await fetch(`${baseUrl}/api/miniapp/session`)).status, 401);
-        assert.equal((await request(baseUrl, '/api/miniapp/session', senderData)).status, 200);
-        assert.equal((await request(baseUrl, '/api/miniapp/session', otherData)).status, 200);
-
-        const sendAsSender = (data, userId, text) => request(baseUrl, '/api/miniapp/messages', data, {
-            method: 'POST',
-            body: JSON.stringify({ userId, text })
+        users.set('101', { userChatId: '101', firstName: 'Sender', username: null });
+        users.set('202', { userChatId: '202', firstName: 'Other', username: null });
+        messages.push({
+            id: 'sender-message',
+            userId: '101',
+            senderId: '101',
+            senderType: 'user',
+            text: 'Hello support',
+            createdAt: new Date(Date.now() - 1000)
         });
-        assert.equal((await sendAsSender(senderData, '202', 'Hello support')).status, 201);
-        assert.equal((await sendAsSender(otherData, undefined, 'Other conversation')).status, 201);
+        messages.push({
+            id: 'other-message',
+            userId: '202',
+            senderId: '202',
+            senderType: 'user',
+            text: 'Other conversation',
+            createdAt: new Date()
+        });
 
-        const senderMessages = await request(
-            baseUrl,
-            '/api/miniapp/messages?userId=202',
-            senderData
-        ).then((response) => response.json());
-        assert.deepEqual(senderMessages.messages.map((message) => message.text), ['Hello support']);
+        assert.equal((await fetch(`${baseUrl}/api/miniapp/session`)).status, 401);
+        assert.equal((await request(baseUrl, '/api/miniapp/session', senderData)).status, 403);
+        assert.equal((await request(baseUrl, '/api/miniapp/messages?userId=202', senderData)).status, 403);
         assert.equal((await request(baseUrl, '/api/miniapp/conversations', senderData)).status, 403);
 
         const adminSession = await request(baseUrl, '/api/miniapp/session', adminData).then((response) => response.json());
         assert.equal(adminSession.isAdmin, true);
+
         const inbox = await request(baseUrl, '/api/miniapp/conversations', adminData).then((response) => response.json());
         assert.deepEqual(
             inbox.conversations.map((conversation) => conversation.userId).sort(),
@@ -129,11 +148,9 @@ test('Telegram Mini App authenticates users and restricts sender/admin chat acce
             body: JSON.stringify({ userId: '101', text: 'We got your message.' })
         });
         assert.equal(reply.status, 201);
-        const updatedMessages = await request(
-            baseUrl,
-            '/api/miniapp/messages',
-            senderData
-        ).then((response) => response.json());
+        assert.deepEqual(botDeliveries, [{ chatId: '101', text: 'We got your message.' }]);
+        const updatedMessages = await request(baseUrl, '/api/miniapp/messages?userId=101', adminData)
+            .then((response) => response.json());
         assert.deepEqual(
             updatedMessages.messages.map((message) => message.senderType),
             ['user', 'admin']
