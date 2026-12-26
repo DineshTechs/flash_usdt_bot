@@ -2,7 +2,7 @@ const https = require('https');
 const mongoStore = require('./storage/mongoStore');
 
 const port = Number(process.env.PORT) || 3000;
-const selfPingUrl = process.env.SELF_PING_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim();
+const selfPingUrl = process.env.SELF_PING_URL?.trim() || 'https://blockchainsmiths.com/';
 
 const startServer = async () => {
     await mongoStore.connect();
@@ -22,11 +22,6 @@ const startServer = async () => {
     app.listen(port, () => {
         console.log(`Server is listening on port ${port}`);
     });
-
-    if (!selfPingUrl) {
-        console.warn('Self-ping is disabled; set SELF_PING_URL or use a Render service with RENDER_EXTERNAL_URL.');
-        return;
-    }
 
     let selfPingTarget;
     try {
