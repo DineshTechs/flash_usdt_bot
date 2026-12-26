@@ -6,6 +6,10 @@
     const chat = document.getElementById('chat');
     const messages = document.getElementById('messages');
     const messageForm = document.getElementById('message-form');
+    const chatIdForm = document.getElementById('chat-id-form');
+    const chatIdInput = document.getElementById('chat-id-input');
+    const conversationDate = document.getElementById('conversation-date');
+    const conversationTitle = document.getElementById('conversation-title');
     const messageInput = document.getElementById('message-input');
     const sendButton = document.getElementById('send-button');
     const refreshButton = document.getElementById('refresh-conversations');
@@ -14,6 +18,7 @@
     let selectedUserId;
     let latestMessageTime;
     let messageRequest = 0;
+    let senderLookup = 0;
     let isLoadingMessages = false;
     const seenMessageIds = new Set();
 
@@ -71,9 +76,7 @@
         isLoadingMessages = true;
         const requestId = messageRequest;
         const query = new URLSearchParams();
-        if (session.isAdmin) {
-            query.set('userId', selectedUserId);
-        }
+        query.set('userId', selectedUserId);
         if (!initial && latestMessageTime) {
             query.set('after', latestMessageTime);
         }
@@ -90,7 +93,7 @@
             }
             result.messages.forEach(appendMessage);
             if (initial && result.messages.length === 0) {
-                setStatus('No messages yet. Send a message to start the conversation.');
+                setStatus('No messages yet. Send a message to start this conversation.');
             } else {
                 setStatus('Connected');
             }
@@ -105,25 +108,41 @@
         }
     };
 
-    const selectConversation = (userId) => {
-        selectedUserId = userId;
-        latestMessageTime = undefined;
-        messageRequest += 1;
-        isLoadingMessages = false;
-        seenMessageIds.clear();
-        messages.replaceChildren();
-        chat.hidden = false;
+    const openConversation = async (userId) => {
+        const lookupId = ++senderLookup;
+        try {
+            const result = await api(`/api/miniapp/senders/${encodeURIComponent(userId)}`);
+            if (lookupId !== senderLookup) {
+                return;
+            }
 
-        for (const button of conversationList.querySelectorAll('.conversation')) {
-            button.setAttribute('aria-current', String(button.dataset.userId === userId));
+            selectedUserId = result.sender.userId;
+            conversationTitle.textContent = result.sender.username
+                ? `${result.sender.name} (@${result.sender.username})`
+                : result.sender.name;
+            latestMessageTime = undefined;
+            messageRequest += 1;
+            isLoadingMessages = false;
+            seenMessageIds.clear();
+            messages.replaceChildren();
+            chat.hidden = false;
+
+            for (const button of conversationList.querySelectorAll('.conversation')) {
+                button.setAttribute('aria-current', String(button.dataset.userId === selectedUserId));
+            }
+
+            loadMessages(true);
+        } catch (error) {
+            if (lookupId === senderLookup) {
+                setStatus(error.message);
+            }
         }
-
-        loadMessages(true);
     };
 
     const loadConversations = async () => {
         try {
-            const result = await api('/api/miniapp/conversations');
+            const date = conversationDate.value || new Date().toISOString().slice(0, 10);
+            const result = await api(`/api/miniapp/conversations?date=${encodeURIComponent(date)}`);
             conversationList.replaceChildren();
             if (result.conversations.length === 0) {
                 const empty = document.createElement('p');
@@ -139,7 +158,7 @@
                 button.className = 'conversation';
                 button.dataset.userId = conversation.userId;
                 button.setAttribute('aria-current', String(conversation.userId === selectedUserId));
-                button.addEventListener('click', () => selectConversation(conversation.userId));
+                button.addEventListener('click', () => openConversation(conversation.userId));
 
                 const title = document.createElement('span');
                 title.className = 'conversation-title';
@@ -167,10 +186,7 @@
 
         sendButton.disabled = true;
         try {
-            const body = { text };
-            if (session.isAdmin) {
-                body.userId = selectedUserId;
-            }
+            const body = { userId: selectedUserId, text };
             const result = await api('/api/miniapp/messages', {
                 method: 'POST',
                 body: JSON.stringify(body)
@@ -178,9 +194,7 @@
             messageInput.value = '';
             appendMessage(result.message);
             setStatus('Connected');
-            if (session.isAdmin) {
-                loadConversations();
-            }
+            loadConversations();
         } catch (error) {
             setStatus(error.message);
         } finally {
@@ -201,16 +215,26 @@
 
         try {
             session = await api('/api/miniapp/session');
-            if (session.isAdmin) {
-                inbox.hidden = false;
-                refreshButton.hidden = false;
-                refreshButton.addEventListener('click', loadConversations);
-                await loadConversations();
-            } else {
-                selectedUserId = session.user.id;
-                chat.hidden = false;
-                loadMessages(true);
+            if (!session.isAdmin) {
+                setStatus('Admin access required.');
+                return;
             }
+
+            inbox.hidden = false;
+            refreshButton.hidden = false;
+            conversationDate.value = new Date().toISOString().slice(0, 10);
+            refreshButton.addEventListener('click', loadConversations);
+            conversationDate.addEventListener('change', loadConversations);
+            chatIdForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const userId = chatIdInput.value.trim();
+                if (!/^\d{1,20}$/.test(userId)) {
+                    setStatus('Enter a valid sender chat ID.');
+                    return;
+                }
+                openConversation(userId);
+            });
+            await loadConversations();
         } catch (error) {
             setStatus(error.message);
             return;

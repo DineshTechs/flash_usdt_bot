@@ -18,9 +18,12 @@ const addMock = (modulePath, exports) => {
 };
 
 addMock('../src/storage/mongoStore', {
-    findLatestMessagesByUser: async (limit) => {
+    findMessagesByUserForDay: async (start, end, limit) => {
         const latestByUser = new Map();
-        for (const message of [...messages].sort((a, b) => b.createdAt - a.createdAt)) {
+        const messagesForDay = messages
+            .filter((message) => message.createdAt >= start && message.createdAt < end)
+            .sort((a, b) => b.createdAt - a.createdAt);
+        for (const message of messagesForDay) {
             if (!latestByUser.has(message.userId)) {
                 latestByUser.set(message.userId, message);
             }
@@ -137,11 +140,25 @@ test('Telegram Mini App authenticates users and restricts sender/admin chat acce
         const adminSession = await request(baseUrl, '/api/miniapp/session', adminData).then((response) => response.json());
         assert.equal(adminSession.isAdmin, true);
 
-        const inbox = await request(baseUrl, '/api/miniapp/conversations', adminData).then((response) => response.json());
+        const today = new Date().toISOString().slice(0, 10);
+        const inboxResponse = await request(
+            baseUrl,
+            `/api/miniapp/conversations?date=${today}`,
+            adminData
+        );
+        const inbox = await inboxResponse.json();
+        assert.equal(inboxResponse.status, 200);
         assert.deepEqual(
             inbox.conversations.map((conversation) => conversation.userId).sort(),
             ['101', '202']
         );
+
+        const senderLookup = await request(baseUrl, '/api/miniapp/senders/101', adminData);
+        assert.equal(senderLookup.status, 200);
+        assert.equal((await senderLookup.json()).sender.name, 'Sender');
+        assert.equal((await request(baseUrl, '/api/miniapp/senders/999', adminData)).status, 404);
+        assert.equal((await request(baseUrl, '/api/miniapp/senders/not-a-chat-id', adminData)).status, 400);
+        assert.equal((await request(baseUrl, '/api/miniapp/conversations?date=2026-02-31', adminData)).status, 400);
 
         const reply = await request(baseUrl, '/api/miniapp/messages', adminData, {
             method: 'POST',

@@ -84,9 +84,10 @@ const findMany = async (collection, query, options = {}) => {
     return (await cursor.toArray()).map(withoutMongoId);
 };
 
-const findLatestMessagesByUser = async (limit = 100) => {
+const findMessagesByUserForDay = async (start, end, limit = 100) => {
     const database = await getDatabase();
     const messages = await database.collection('miniAppMessages').aggregate([
+        { $match: { createdAt: { $gte: start, $lt: end } } },
         { $sort: { createdAt: -1 } },
         { $group: { _id: '$userId', message: { $first: '$$ROOT' } } },
         { $sort: { 'message.createdAt': -1 } },
@@ -209,4 +210,13 @@ const importLegacyJson = async (legacyFilePath) => {
     return true;
 };
 
-module.exports = { connect, findOne, findAll, findMany, findLatestMessagesByUser, insertOne, save, importLegacyJson };
+module.exports = {
+    connect,
+    findOne,
+    findAll,
+    findMany,
+    findMessagesByUserForDay,
+    insertOne,
+    save,
+    importLegacyJson
+};

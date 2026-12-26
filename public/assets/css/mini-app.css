@@ -81,6 +81,46 @@ h2 {
     padding: 14px;
 }
 
+.chat-id-form,
+.date-filter {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.chat-id-form label,
+.date-filter label {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.chat-id-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.chat-id-controls input,
+.date-filter input {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--tg-theme-section-separator-color, #dce1e6);
+    border-radius: 10px;
+    color: inherit;
+    background: var(--tg-theme-bg-color, #f3f5f7);
+}
+
+.chat-id-controls input {
+    flex: 1;
+}
+
+.date-filter input {
+    width: 100%;
+}
+
+.inbox > h2 {
+    margin-top: 16px;
+}
+
 .conversation-list {
     display: grid;
     gap: 8px;
@@ -120,6 +160,10 @@ h2 {
     flex-direction: column;
     min-height: 45vh;
     overflow: hidden;
+}
+
+.chat-heading {
+    padding: 12px 14px 0;
 }
 
 .messages {

@@ -14,6 +14,13 @@ const isTelegramUserId = (value) => typeof value === 'string' && /^\d{1,20}$/.te
 const isAdmin = (user) => Boolean(
     adminTelegramUserId && String(user.id) === adminTelegramUserId
 );
+const senderSummary = (user) => ({
+    userId: String(user.userChatId),
+    name: [user.firstName, user.lastName].filter(Boolean).join(' ')
+        || user.username
+        || String(user.userChatId),
+    username: user.username || ''
+});
 
 router.use((req, res, next) => {
     if (!botToken) {
@@ -52,9 +59,22 @@ router.get('/conversations', async (req, res) => {
         return res.status(403).json({ error: 'Admin access required.' });
     }
 
+    const date = req.query.date === undefined
+        ? new Date().toISOString().slice(0, 10)
+        : req.query.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ error: 'Date must use YYYY-MM-DD format.' });
+    }
+
+    const start = new Date(`${date}T00:00:00.000Z`);
+    if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({ error: 'Invalid date.' });
+    }
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
     try {
         const [latestMessages, users] = await Promise.all([
-            mongoStore.findLatestMessagesByUser(100),
+            mongoStore.findMessagesByUserForDay(start, end, 100),
             User.findAll()
         ]);
         const usersById = new Map(users.map((user) => [String(user.userChatId), user]));
@@ -63,11 +83,7 @@ router.get('/conversations', async (req, res) => {
             .map((message) => {
                 const user = usersById.get(message.userId);
                 return {
-                    userId: message.userId,
-                    name: [user.firstName, user.lastName].filter(Boolean).join(' ')
-                        || user.username
-                        || message.userId,
-                    username: user.username || '',
+                    ...senderSummary(user),
                     lastMessage: message.text,
                     updatedAt: message.createdAt
                 };
@@ -77,6 +93,29 @@ router.get('/conversations', async (req, res) => {
     } catch (error) {
         console.error('Failed to load Mini App conversations:', error.message);
         res.status(500).json({ error: 'Could not load conversations.' });
+    }
+});
+
+router.get('/senders/:userId', async (req, res) => {
+    if (!isAdmin(req.telegramUser)) {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
+
+    const { userId } = req.params;
+    if (!isTelegramUserId(userId) || userId === adminTelegramUserId) {
+        return res.status(400).json({ error: 'Enter a valid sender chat ID.' });
+    }
+
+    try {
+        const user = await User.findOne({ userChatId: userId });
+        if (!user) {
+            return res.status(404).json({ error: 'No sender was found for that chat ID.' });
+        }
+
+        res.json({ sender: senderSummary(user) });
+    } catch (error) {
+        console.error('Failed to find Mini App chat sender:', error.message);
+        res.status(500).json({ error: 'Could not find sender.' });
     }
 });
 
