@@ -23,6 +23,17 @@ const senderSummary = (user) => ({
         || String(user.userChatId),
     username: user.username || ''
 });
+const findSenderSummary = async (userId) => {
+    const user = await User.findOne({ userChatId: userId });
+    if (user) {
+        return senderSummary(user);
+    }
+
+    const messages = await mongoStore.findMany('miniAppMessages', { userId }, { limit: 1 });
+    return messages.length > 0
+        ? { userId, name: userId, username: '' }
+        : null;
+};
 
 router.use((req, res, next) => {
     if (!botToken) {
@@ -81,11 +92,15 @@ router.get('/conversations', async (req, res) => {
         ]);
         const usersById = new Map(users.map((user) => [String(user.userChatId), user]));
         const conversations = latestMessages
-            .filter((message) => message.userId !== adminTelegramUserId && usersById.has(message.userId))
+            .filter((message) => message.userId !== adminTelegramUserId && isTelegramUserId(message.userId))
             .map((message) => {
                 const user = usersById.get(message.userId);
                 return {
-                    ...senderSummary(user),
+                    userId: message.userId,
+                    name: user
+                        ? senderSummary(user).name
+                        : message.userId,
+                    username: user?.username || '',
                     lastMessage: message.text,
                     updatedAt: message.createdAt
                 };
@@ -109,12 +124,12 @@ router.get('/senders/:userId', async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ userChatId: userId });
-        if (!user) {
+        const sender = await findSenderSummary(userId);
+        if (!sender) {
             return res.status(404).json({ error: 'No sender was found for that chat ID.' });
         }
 
-        res.json({ sender: senderSummary(user) });
+        res.json({ sender });
     } catch (error) {
         console.error('Failed to find Mini App chat sender:', error.message);
         res.status(500).json({ error: 'Could not find sender.' });
@@ -143,7 +158,7 @@ router.get('/messages', async (req, res) => {
     }
 
     try {
-        if (!await User.findOne({ userChatId: userId })) {
+        if (!await findSenderSummary(userId)) {
             return res.status(404).json({ error: 'Sender not found.' });
         }
 
@@ -183,7 +198,7 @@ router.post('/messages', async (req, res) => {
     }
 
     try {
-        if (!await User.findOne({ userChatId: userId })) {
+        if (!await findSenderSummary(userId)) {
             return res.status(404).json({ error: 'Sender not found.' });
         }
 

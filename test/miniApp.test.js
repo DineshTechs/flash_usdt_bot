@@ -132,6 +132,14 @@ test('Telegram Mini App authenticates users and restricts sender/admin chat acce
             text: 'Other conversation',
             createdAt: new Date()
         });
+        messages.push({
+            id: 'orphan-message',
+            userId: '303',
+            senderId: '303',
+            senderType: 'user',
+            text: 'Profile record is missing',
+            createdAt: new Date()
+        });
 
         assert.equal((await fetch(`${baseUrl}/api/miniapp/session`)).status, 401);
         assert.equal((await request(baseUrl, '/api/miniapp/session', senderData)).status, 403);
@@ -151,12 +159,15 @@ test('Telegram Mini App authenticates users and restricts sender/admin chat acce
         assert.equal(inboxResponse.status, 200);
         assert.deepEqual(
             inbox.conversations.map((conversation) => conversation.userId).sort(),
-            ['101', '202']
+            ['101', '202', '303']
         );
 
         const senderLookup = await request(baseUrl, '/api/miniapp/senders/101', adminData);
         assert.equal(senderLookup.status, 200);
         assert.equal((await senderLookup.json()).sender.name, 'Sender');
+        const senderWithoutProfile = await request(baseUrl, '/api/miniapp/senders/303', adminData);
+        assert.equal(senderWithoutProfile.status, 200);
+        assert.equal((await senderWithoutProfile.json()).sender.name, '303');
         assert.equal((await request(baseUrl, '/api/miniapp/senders/999', adminData)).status, 404);
         assert.equal((await request(baseUrl, '/api/miniapp/senders/not-a-chat-id', adminData)).status, 400);
         assert.equal((await request(baseUrl, '/api/miniapp/conversations?date=2026-02-31', adminData)).status, 400);
