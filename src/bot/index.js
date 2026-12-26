@@ -188,6 +188,7 @@ bot.on('message', async (msg) => {
                 }
             );
             supportNotificationSent = true;
+            console.info('Forwarded sender message to the configured admin chat.');
         } catch (error) {
             console.error('Failed to notify the bot owner about an incoming message:', error.message);
         }
