@@ -10,9 +10,8 @@ const adminChatId = process.env.ADMIN_CHAT_ID?.trim();
 const adminTelegramUserId = /^\d+$/.test(adminChatId || '')
     ? adminChatId
     : process.env.ADMIN_TELEGRAM_USER_ID?.trim() || '';
-const miniAppUrl = process.env.MINI_APP_URL?.trim() || 'https://blockchainsmiths.com/mini-app.html';
 const adminTelegramUserIdNumber = Number(adminTelegramUserId);
-const adminCommands = /^\/(?:start|generate|support|app|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
+const adminCommands = /^\/(?:start|generate|support|broadcast|users|tx|send|process|custom)(?:@\w+)?(?:\s|$)/;
 const botCommands = [
     { command: 'start', description: 'Get started and view available commands' },
     { command: 'generate', description: 'Get activation key instructions' },
@@ -33,29 +32,20 @@ bot.setChatMenuButton({ menu_button: { type: 'commands' } })
     });
 
 if (Number.isSafeInteger(adminTelegramUserIdNumber) && adminTelegramUserIdNumber > 0) {
-    bot.setMyCommands(
-        [...botCommands, { command: 'app', description: 'Open the admin support inbox' }],
-        { scope: { type: 'chat', chat_id: adminTelegramUserIdNumber } }
-    )
-        .then(() => console.log('Admin Mini App command enabled.'))
+    bot.setMyCommands(botCommands, { scope: { type: 'chat', chat_id: adminTelegramUserIdNumber } })
+        .then(() => console.log('Admin command list configured.'))
         .catch((error) => {
-            console.error('Failed to configure the admin Mini App command:', error.message);
+            console.error('Failed to configure the admin command menu:', error.message);
         });
 
     bot.setChatMenuButton({
         chat_id: adminTelegramUserIdNumber,
-        menu_button: {
-            type: 'web_app',
-            text: 'Support inbox',
-            web_app: { url: miniAppUrl }
-        }
+        menu_button: { type: 'commands' }
     })
-        .then(() => console.log('Admin Telegram Mini App menu button enabled.'))
+        .then(() => console.log('Admin Telegram commands menu button enabled.'))
         .catch((error) => {
-            console.error('Failed to enable the admin Mini App menu button:', error.message);
+            console.error('Failed to enable the admin Telegram commands menu button:', error.message);
         });
-} else {
-    console.error('Admin Mini App menu is disabled; set ADMIN_TELEGRAM_USER_ID to a positive Telegram user ID.');
 }
 
 if (!adminChatId) {
@@ -90,6 +80,38 @@ bot.on('message', async (msg) => {
     const isAdminUser = adminTelegramUserId && String(msg.from?.id) === adminTelegramUserId;
 
     if (msg.from?.is_bot) {
+        return;
+    }
+
+    const repliedNotification = isAdminChat && msg.reply_to_message?.from?.is_bot
+        ? msg.reply_to_message.text?.match(/^New message received\nSender chat ID: (-?\d+)(?:\r?\n|$)/)
+        : null;
+
+    if (repliedNotification) {
+        if (!adminTelegramUserId || !isAdminUser) {
+            await bot.sendMessage(chatId, 'Only the configured admin can reply to sender notifications.');
+            return;
+        }
+
+        const replyText = messageText.trim();
+        if (!replyText) {
+            await bot.sendMessage(chatId, 'Please reply with a text message.');
+            return;
+        }
+
+        const senderChatId = repliedNotification[1];
+        if (senderChatId === String(adminChatId) || senderChatId === String(adminTelegramUserId)) {
+            console.error('Ignored a sender notification reply that targeted the admin chat.');
+            return;
+        }
+
+        try {
+            await bot.sendMessage(senderChatId, replyText);
+            await bot.sendMessage(chatId, `Reply delivered to sender ${senderChatId}.`);
+        } catch (error) {
+            console.error(`Failed to deliver admin reply to sender ${senderChatId}:`, error.message);
+            await bot.sendMessage(chatId, `Could not deliver the reply to sender ${senderChatId}.`);
+        }
         return;
     }
 
@@ -128,7 +150,13 @@ bot.on('message', async (msg) => {
         try {
             await bot.sendMessage(
                 adminChatId,
-                `New message received\nSender chat ID: ${chatId}\nTelegram user ID: ${msg.from?.id ?? 'Unknown'}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`
+                `New message received\nSender chat ID: ${chatId}\nTelegram user ID: ${msg.from?.id ?? 'Unknown'}\nFrom: ${senderName} (${senderUsername})\nMessage:\n${messageContent}`,
+                {
+                    reply_markup: {
+                        force_reply: true,
+                        input_field_placeholder: 'Reply to this sender'
+                    }
+                }
             );
             supportNotificationSent = true;
             console.info('Forwarded sender message to the configured admin chat.');
@@ -191,21 +219,6 @@ Your $9 is not lost. When you upgrade to any full subscription plan, <b>the enti
     }
     else if (messageText == '/support') {
         await bot.sendMessage(chatId, "📩 For any issues or support, contact us at: support@flashusdtgen.com (New)")
-    }
-    else if (/^\/app(?:@\w+)?$/.test(messageText)) {
-        if (!isAdminUser || String(chatId) !== adminTelegramUserId) {
-            await bot.sendMessage(chatId, 'The support inbox is available only in the configured admin private chat.');
-            return;
-        }
-
-        await bot.sendMessage(chatId, 'Open the admin support inbox:', {
-            reply_markup: {
-                inline_keyboard: [[{
-                    text: 'Open Support Inbox',
-                    web_app: { url: miniAppUrl }
-                }]]
-            }
-        });
     }
     else if (/^\/broadcast(?:@\w+)?(?:\s|$)/.test(messageText)) {
         if (!adminChatId || String(chatId) !== adminChatId) {

@@ -10,6 +10,7 @@ const menuButtons = [];
 const commandLists = [];
 const handlers = new Map();
 let failSenderNotification = false;
+let failSenderReply = false;
 
 class TelegramBotMock {
     constructor() {
@@ -36,6 +37,9 @@ class TelegramBotMock {
             && text.startsWith('New message received\n')) {
             return Promise.reject(new Error('Admin chat unavailable'));
         }
+        if (failSenderReply && String(chatId) === '456789') {
+            return Promise.reject(new Error('Sender chat unavailable'));
+        }
         sentMessages.push({ chatId: String(chatId), text, options });
         return Promise.resolve({ message_id: sentMessages.length });
     }
@@ -61,23 +65,15 @@ addMock('../src/services/botData', {
 require('../src/bot');
 const handleMessage = handlers.get('message');
 
-test('sender notifications identify the sender and admin replies do not create a relay loop', async () => {
+test('sender notifications prompt an admin reply and relay it only to that sender', async () => {
     assert.equal(menuButtons[0].menu_button.type, 'commands');
     assert.equal(menuButtons[1].chat_id, 900001);
-    assert.equal(menuButtons[1].menu_button.type, 'web_app');
+    assert.equal(menuButtons[1].menu_button.type, 'commands');
     assert.ok(commandLists.some(({ commands, options }) => (
         options.scope.type === 'chat'
         && options.scope.chat_id === 900001
-        && commands.some((command) => command.command === 'app')
+        && !commands.some((command) => command.command === 'app')
     )));
-
-    await handleMessage({
-        chat: { id: 900001 },
-        from: { id: 900001, is_bot: false },
-        text: '/app'
-    });
-    const appButton = sentMessages.find((message) => message.text === 'Open the admin support inbox:');
-    assert.equal(appButton.options.reply_markup.inline_keyboard[0][0].web_app.url, 'https://blockchainsmiths.com/mini-app.html');
 
     await handleMessage({
         chat: { id: 123456 },
@@ -89,6 +85,10 @@ test('sender notifications identify the sender and admin replies do not create a
         message.chatId === '900001' && message.text.startsWith('New message received\n')
     ));
     assert.ok(notification);
+    assert.deepEqual(notification.options.reply_markup, {
+        force_reply: true,
+        input_field_placeholder: 'Reply to this sender'
+    });
     assert.match(notification.text, /Sender chat ID: 123456/);
     assert.match(notification.text, /Telegram user ID: 123456/);
     assert.match(notification.text, /@Sender/);
@@ -108,7 +108,7 @@ test('sender notifications identify the sender and admin replies do not create a
         message.chatId === '456789' && message.text.startsWith('We could not deliver your message to support.')
     )));
 
-    await handleMessage({
+    const reply = {
         chat: { id: 900001 },
         from: { id: 900001, is_bot: false },
         text: 'Here is the answer.',
@@ -116,9 +116,37 @@ test('sender notifications identify the sender and admin replies do not create a
             from: { id: 999, is_bot: true },
             text: notification.text
         }
+    };
+    await handleMessage(reply);
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '123456' && message.text === 'Here is the answer.'
+    )));
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '900001' && message.text === 'Reply delivered to sender 123456.'
+    )));
+
+    await handleMessage({
+        ...reply,
+        from: { id: 777777, is_bot: false },
+        text: 'Unauthorized reply'
     });
     assert.ok(!sentMessages.some((message) => (
-        message.chatId === '123456' && message.text === 'Here is the answer.'
+        message.chatId === '123456' && message.text === 'Unauthorized reply'
+    )));
+
+    failSenderReply = true;
+    await handleMessage({
+        chat: { id: 900001 },
+        from: { id: 900001, is_bot: false },
+        text: 'Cannot reach sender',
+        reply_to_message: {
+            from: { id: 999, is_bot: true },
+            text: 'New message received\nSender chat ID: 456789\nFrom: Sender\nMessage:\nHello'
+        }
+    });
+    failSenderReply = false;
+    assert.ok(sentMessages.some((message) => (
+        message.chatId === '900001' && message.text === 'Could not deliver the reply to sender 456789.'
     )));
 
     await handleMessage({

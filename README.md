@@ -21,11 +21,11 @@ Send `/users` to the bot from the configured admin chat to receive the saved use
 
 Send `/broadcast your message` from the configured admin chat to deliver a plain-text message to all saved users. The bot reports the number of successful and failed deliveries.
 
-Users see the bot's commands menu; only the configured admin sees the Mini App button. Telegram uses the same chat menu button for this Mini App, rather than showing it as a separate button. Open the bot's private chat as the admin and tap the menu button; if needed, send `/app` to get an **Open Support Inbox** button. Register `blockchainsmiths.com` as the bot's Mini App domain in BotFather. When someone messages or sends a command to the bot, the bot forwards their chat ID, Telegram user ID, name, username, and message to the configured admin chat. In the Mini App, enter the sender chat ID from that notification and send a reply; the bot delivers the message to the sender. The bot does not keep Mini App message history or use Telegram reply-to-notification routing. A sender must have started the bot before Telegram permits the bot to message them.
+When someone messages or sends a command to the bot, it forwards their chat ID, Telegram user ID, name, username, and message to the configured admin chat with Telegram's **Reply** prompt. Reply directly to that notification and the bot sends the admin's text to the sender. Sender messages are not saved as chat history. A sender must have started the bot before Telegram permits the bot to message them.
 
 Use `https://blockchainsmiths.com/ping` as a GET URL in your cron job to wake the app; it responds with only `ok`. The app's internal self-ping is disabled. The Express server serves the website files from `public/`, with `public/index.html` at `/`.
 
-Render Free web services can spin down after 15 minutes without inbound traffic. A scheduled request to `/ping` may wake the service, but is not guaranteed to prevent sleep; use a paid always-on web service if the bot must remain continuously available. At startup, the bot registers its command list and enables the Mini App menu button. If the menu button does not appear, verify the bot is in a private chat, send `/start`, and check the Render logs for Telegram setup errors.
+Render Free web services can spin down after 15 minutes without inbound traffic. A scheduled request to `/ping` may wake the service, but is not guaranteed to prevent sleep; use a paid always-on web service if the bot must remain continuously available. At startup, the bot registers its command list and enables the commands menu button. Check the Render logs for Telegram setup errors if the menu button does not appear.
 
 ## Project structure
 
@@ -35,11 +35,10 @@ src/
   server.js           Application startup
   bot/                Telegram bot and its image assets
   models/             User, transaction, and blocklist models
-  routes/             HTTP and Mini App API routes
-  services/           Bot data, activation-key, and Mini App auth services
+  routes/             HTTP routes
+  services/           Bot data and activation-key services
   storage/            MongoDB persistence
 public/               Static website and browser assets
-  mini-app.html       Admin-only sender reply form
 index.js              Root startup entry point
 ```
 
